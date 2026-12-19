@@ -185,6 +185,6 @@ echo '<img src="data:image/png;base64,' . base64_encode($png) . '" alt="QR code"
 `$filename` 會直接以本機路徑開啟，因此：
 
 - 不支援 `php://`、`s3://` 等 stream wrapper。
-- 路徑不受 `open_basedir` 限制。
+- 超出 `open_basedir` 的路徑會被拒絕。
 
 請勿用不受信任的輸入組成路徑。

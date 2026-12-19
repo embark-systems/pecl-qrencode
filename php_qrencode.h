@@ -7,7 +7,7 @@
   | This source file is subject to the BSD license, that is bundled with |
   | this package in the file LICENSE                                     |
   +----------------------------------------------------------------------+
-  | Author:  Vanilla (San Tai) Hsu (vanilla@FreeBSD.org>                 |
+  | Author:  Vanilla (San Tai) Hsu <vanilla@FreeBSD.org>                 |
   +----------------------------------------------------------------------+
 */
 

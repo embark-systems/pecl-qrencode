@@ -198,6 +198,6 @@ raises `E_WARNING`:
 `$filename` is opened directly as a local path, so:
 
 - Stream wrappers such as `php://` and `s3://` are not supported.
-- `open_basedir` does not restrict the path.
+- Paths outside `open_basedir` are rejected.
 
 Do not build the path from untrusted input.

@@ -7,7 +7,7 @@
   | This source file is subject to the BSD license, that is bundled with |
   | this package in the file LICENSE                                     |
   +----------------------------------------------------------------------+
-  | Author:  San Tai (vanilla) Hsu (vanilla@FreeBSD.org>                 |
+  | Author:  San Tai (vanilla) Hsu <vanilla@FreeBSD.org>                 |
   +----------------------------------------------------------------------+
 */
 
@@ -30,7 +30,7 @@
 #include <png.h>
 
 #define QR_ZEND_REGISTER_RESOURCE(return_value, result, le_result)  ZVAL_RES(return_value,zend_register_resource(result, le_result))
-#define QR_ZEND_FETCH_RESOURCE(rsrc, rsrc_type, passed_id, default_id, resource_type_name, resource_type) \
+#define QR_ZEND_FETCH_RESOURCE(rsrc, rsrc_type, passed_id, resource_type_name, resource_type) \
     if (!(rsrc = (rsrc_type)zend_fetch_resource(Z_RES_P(*passed_id), resource_type_name, resource_type))) {\
         RETURN_FALSE;\
     }
@@ -117,7 +117,7 @@ PHP_MINFO_FUNCTION(qrencode) {
  */
 PHP_FUNCTION(qr_encode) {
     php_qrcode *qr = NULL;
-    long version = 1, level = QR_ECLEVEL_L, mode = QR_MODE_8, casesensitive = 1;
+    zend_long version = 1, level = QR_ECLEVEL_L, mode = QR_MODE_8, casesensitive = 1;
     char *text;
     zend_size_t text_len;
 
@@ -152,18 +152,18 @@ PHP_FUNCTION(qr_encode) {
  */
 PHP_FUNCTION(qr_save) {
     zval *link = NULL, *arg2 = NULL, *arg3 = NULL, *arg4 = NULL;
-    long size = 3, margin = 4;
+    zend_long size = 3, margin = 4;
     int argc;
     FILE *fp = NULL;
     const char *filename = NULL;
-    png_structp png_ptr;
-    png_infop info_ptr;
-    unsigned char *row, *p, *q;
+    png_structp png_ptr = NULL;
+    png_infop info_ptr = NULL;
+    unsigned char *row = NULL, *p, *q;
     int x, y, xx, yy, bit;
     int realwidth, temp_file = 0;
     char buf[4096];
-    int b;
-    zend_string *path;
+    size_t b;
+    zend_string *path = NULL;
 
     argc = ZEND_NUM_ARGS();
 
@@ -174,7 +174,7 @@ PHP_FUNCTION(qr_save) {
     if (link) {
         php_qrcode *qr = NULL;
 
-        QR_ZEND_FETCH_RESOURCE(qr, php_qrcode *, &link, -1,
+        QR_ZEND_FETCH_RESOURCE(qr, php_qrcode *, &link,
                 "qr handle", le_qr);
 
         // Validate every argument before opening the output, so that an invalid
@@ -190,6 +190,11 @@ PHP_FUNCTION(qr_save) {
                 if (Z_TYPE_P(arg3) != IS_LONG || Z_TYPE_P(arg4) != IS_LONG) {
                     php_error_docref(NULL TSRMLS_CC, E_WARNING,
                             "should use type long as arguments 3 and 4 when pass 4 arguments");
+                    RETURN_FALSE;
+                }
+                if (Z_STRLEN_P(arg2) != strlen(Z_STRVAL_P(arg2))) {
+                    php_error_docref(NULL TSRMLS_CC, E_WARNING,
+                            "filename must not contain null bytes");
                     RETURN_FALSE;
                 }
                 filename = Z_STRVAL_P(arg2);
@@ -218,6 +223,11 @@ PHP_FUNCTION(qr_save) {
                 if (Z_TYPE_P(arg2) != IS_STRING) {
                     php_error_docref(NULL TSRMLS_CC, E_WARNING,
                             "should use type string as argument 2");
+                    RETURN_FALSE;
+                }
+                if (Z_STRLEN_P(arg2) != strlen(Z_STRVAL_P(arg2))) {
+                    php_error_docref(NULL TSRMLS_CC, E_WARNING,
+                            "filename must not contain null bytes");
                     RETURN_FALSE;
                 }
                 filename = Z_STRVAL_P(arg2);
@@ -253,6 +263,9 @@ PHP_FUNCTION(qr_save) {
         }
 
         if (filename) {
+            if (php_check_open_basedir(filename)) {
+                RETURN_FALSE;
+            }
             fp = VCWD_FOPEN(filename, "wb");
             if (!fp) {
                 php_error_docref(NULL TSRMLS_CC, E_WARNING,
@@ -275,27 +288,22 @@ PHP_FUNCTION(qr_save) {
         png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING,
                 NULL, NULL, NULL);
         if (png_ptr == NULL) {
-            fclose(fp);
             php_error_docref(NULL TSRMLS_CC, E_WARNING,
                     "Failed to initialize PNG writer.");
-            RETURN_FALSE;
+            goto cleanup;
         }
 
         info_ptr = png_create_info_struct(png_ptr);
         if (info_ptr == NULL) {
-            fclose(fp);
             php_error_docref(NULL TSRMLS_CC, E_WARNING,
                     "Failed to initialize PNG writer.");
-            RETURN_FALSE;
+            goto cleanup;
         }
 
-
         if (setjmp(png_jmpbuf(png_ptr))) {
-            png_destroy_write_struct(&png_ptr, &info_ptr);
-            fclose(fp);
             php_error_docref(NULL TSRMLS_CC, E_WARNING,
                     "Failed to write PNG image.");
-            RETURN_FALSE;
+            goto cleanup;
         }
 
         png_init_io(png_ptr, fp);
@@ -311,7 +319,6 @@ PHP_FUNCTION(qr_save) {
 
         p = qr->c->data;
         for (y = 0; y < qr->c->width; y++) {
-            bit = 7;
             memset(row, 0xff, (realwidth + 7) / 8);
             q = row;
             q += margin * size / 8;
@@ -340,24 +347,55 @@ PHP_FUNCTION(qr_save) {
         png_destroy_write_struct(&png_ptr, &info_ptr);
 
         efree(row);
+        row = NULL;
 
         if (temp_file) {
-            fseek(fp, 0, SEEK_SET);
-#if APACHE && defined(CHARSET_EBCDIC)
-            ap_bsetflag(php3_rqst->connection->client, B_EBCDIC2ASCII, 0);
-#endif
+            if (fflush(fp) != 0 || fseek(fp, 0, SEEK_SET) != 0) {
+                php_error_docref(NULL TSRMLS_CC, E_WARNING,
+                        "Failed to write PNG image.");
+                goto cleanup;
+            }
             while ((b = fread(buf, 1, sizeof(buf), fp)) > 0)
                 php_write(buf, b TSRMLS_CC);
 
+            if (ferror(fp)) {
+                php_error_docref(NULL TSRMLS_CC, E_WARNING,
+                        "Failed to read temporary PNG image.");
+                goto cleanup;
+            }
+
             fclose(fp);
+            fp = NULL;
             VCWD_UNLINK(ZSTR_VAL(path));
-            efree(path);
+            zend_string_release(path);
         } else {
-            fflush(fp);
-            fclose(fp);
+            int flush_err = fflush(fp);
+            int close_err = fclose(fp);
+            fp = NULL;
+            if (flush_err != 0 || close_err != 0) {
+                php_error_docref(NULL TSRMLS_CC, E_WARNING,
+                        "Failed to write PNG image.");
+                RETURN_FALSE;
+            }
         }
 
         RETURN_TRUE;
+
+cleanup:
+        if (png_ptr) {
+            png_destroy_write_struct(&png_ptr, info_ptr ? &info_ptr : NULL);
+        }
+        if (row) {
+            efree(row);
+        }
+        if (fp) {
+            fclose(fp);
+        }
+        if (temp_file && path) {
+            VCWD_UNLINK(ZSTR_VAL(path));
+            zend_string_release(path);
+        }
+        RETURN_FALSE;
     }
 
     RETURN_FALSE;

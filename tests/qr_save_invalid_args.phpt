@@ -19,6 +19,8 @@ var_dump(qr_save($q, 3, -1));
 var_dump(qr_save($q, $file, 1000001, 0));
 var_dump(qr_save($q, $file, PHP_INT_MAX, PHP_INT_MAX));
 var_dump(qr_save($q, $file, 1000000, 1));
+var_dump(qr_save($q, $file . "\0extra"));
+var_dump(qr_save($q, $file . "\0extra", 3, 4));
 
 // Rejected calls must leave an existing file untouched.
 var_dump(file_get_contents($file));
@@ -63,6 +65,12 @@ Warning: qr_save(): image width must not exceed 1000000 pixels in %s on line %d
 bool(false)
 
 Warning: qr_save(): image width must not exceed 1000000 pixels in %s on line %d
+bool(false)
+
+Warning: qr_save(): filename must not contain null bytes in %s on line %d
+bool(false)
+
+Warning: qr_save(): filename must not contain null bytes in %s on line %d
 bool(false)
 string(4) "keep"
 bool(true)

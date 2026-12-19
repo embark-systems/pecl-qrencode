@@ -1,5 +1,5 @@
 --TEST--
-qrencode: qr_encode test
+qrencode: qr_save test
 --SKIPIF--
 <?php if (!extension_loaded("qrencode")) print "skip"; ?>
 --FILE--
@@ -8,7 +8,10 @@ $q = qr_encode('test');
 
 qr_save($q, 2);
 
-qr_save($q, '/tmp/test.png', 3);
+$file1 = __DIR__ . '/qr_save_test.png';
+$file2 = __DIR__ . '/qr_save_test2.png';
+
+qr_save($q, $file1, 3);
 
 ob_start();
 qr_save($q);
@@ -22,16 +25,16 @@ $content = ob_get_contents();
 ob_end_clean();
 echo base64_encode($content) . "\n";
 
-qr_save($q, '/tmp/test.png');
-$size = filesize('/tmp/test.png');
+qr_save($q, $file1);
+$size = filesize($file1);
 if ($size == 237) {
     echo "PASS\n";
 } else {
     echo "FAIL\n";
 }
 
-qr_save($q, '/tmp/test2.png', 4, 5);
-$size = filesize('/tmp/test2.png');
+qr_save($q, $file2, 4, 5);
+$size = filesize($file2);
 if ($size == 211) {
     echo "PASS\n";
 } else {
@@ -39,8 +42,8 @@ if ($size == 211) {
 }
 --CLEAN--
 <?php
-unlink('/tmp/test.png');
-unlink('/tmp/test2.png');
+@unlink(__DIR__ . '/qr_save_test.png');
+@unlink(__DIR__ . '/qr_save_test2.png');
 unset($q);
 ?>
 --EXPECTF--
