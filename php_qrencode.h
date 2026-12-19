@@ -46,7 +46,7 @@ extern zend_module_entry qrencode_module_entry;
 #include "TSRM.h"
 #endif
 
-#define PHP_QRENCODE_VERSION "0.12"
+#define PHP_QRENCODE_VERSION "0.13"
 
 PHP_MINIT_FUNCTION(qrencode);
 PHP_MSHUTDOWN_FUNCTION(qrencode);

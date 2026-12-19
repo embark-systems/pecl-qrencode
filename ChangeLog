@@ -1,3 +1,12 @@
+Version 0.13 2026/12/19
+  - Fix memory, libpng struct, and temporary file leaks on qr_save() error paths.
+  - Reject qr_save() filenames containing embedded null bytes.
+  - Enforce open_basedir when qr_save() opens a local file path.
+  - Check fflush(), fclose(), fseek(), and ferror() return values in qr_save().
+  - Use zend_long, size_t, and zend_string_release() for PHP 8/64-bit safety.
+  - Add /usr/local and /opt/homebrew to config.m4 default search paths.
+  - Clean up tests/qr_save.phpt to avoid hardcoded /tmp paths.
+
 Version 0.12 2026/11/04
   - Fix qr_save() crashes caused by invalid arguments.
   - qr_save() now returns false with a warning for invalid arguments,
