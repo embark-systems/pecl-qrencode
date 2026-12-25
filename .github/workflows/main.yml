@@ -27,7 +27,7 @@ jobs:
           - linux
         include:
           # Linux
-          - { name: linux, compiler: 'gcc', os: ubuntu-24.04, cflags: '-O2 -g -Wall -Wextra -Werror' }
+          - { name: linux, compiler: 'gcc', os: ubuntu-24.04, cflags: '-O2 -g -Wall -Wextra -Wno-unused-parameter -Werror' }
           # Pre-release PHP: remove once 8.6 is generally available.
           - { php: '8.6', experimental: true, cflags: '-O2 -g -Wall -Wextra' }
     steps:

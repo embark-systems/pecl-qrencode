@@ -312,7 +312,7 @@ static int qr_write_png_ex(const QRcode *code, const char *filename,
     volatile int use_palette = 0;
     int x, y, xx, yy, bit;
     int realwidth;
-    int row_bytes;
+    size_t row_bytes;
 
     if (qr_validate_dimensions(code->width, size, margin) == FAILURE) {
         return FAILURE;

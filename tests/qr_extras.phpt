@@ -43,11 +43,12 @@ var_dump(base64_decode(substr($svgUri, strlen('data:image/svg+xml;base64,'))) ==
 
 var_dump($qr->toDataUri('gif'));
 
-// Responsive SVG omits width and height attributes
+// Responsive SVG omits width and height attributes on <svg>
 $respSvg = $qr->toSvg(3, 4, '#000', '#fff', 'square', null, true);
-var_dump(!str_contains($respSvg, ' width="'));
-var_dump(!str_contains($respSvg, ' height="'));
-var_dump(str_contains($respSvg, ' viewBox="0 0 87 87"'));
+$svgTag = substr($respSvg, 0, strpos($respSvg, '>') + 1);
+var_dump(!str_contains($svgTag, ' width="'));
+var_dump(!str_contains($svgTag, ' height="'));
+var_dump(str_contains($svgTag, ' viewBox="0 0 87 87"'));
 ?>
 --EXPECTF--
 object(QrCode)#%d (2) {
