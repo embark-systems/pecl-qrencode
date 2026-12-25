@@ -1,3 +1,14 @@
+Version 1.1.0 2026/12/25
+  - Add QrCode::getVersion() and QrCode::toAscii() (Unicode half-block output).
+  - Add SVG module styles ('square', 'dots', 'rounded') and accessible XML-escaped title with role="img".
+  - Add QrCode::encodeMicro() supporting Micro QR M1-M4 (version 0 auto-selects smallest).
+  - Add optional PNG DPI (pHYs chunk) parameter to qr_save(), QrCode::save(), and QrCode::toPng().
+  - Add QrCode::encodeSegments() for mixed-mode QR segment encoding.
+  - Add Windows build support via config.w32.
+  - Add -Wall -Wextra, Valgrind leak check job, and automated GitHub Release workflow.
+  - Expand tests for Kanji mode, SVG RLE matrix equivalence, PNG PLTE/tRNS/pHYs chunks, ASCII, Micro QR, and segments.
+  - Document PIE installation in README.md.
+
 Version 1.0.0 2026/12/25
   - Add object-oriented QrCode class (encode, getWidth, getMatrix, toSvg, toPng, save).
   - Add qr_svg() with horizontal run-length merging and hex color / transparency support.
