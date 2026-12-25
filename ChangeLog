@@ -1,3 +1,14 @@
+Version 1.0.0 2026/12/25
+  - Add object-oriented QrCode class (encode, getWidth, getMatrix, toSvg, toPng, save).
+  - Add qr_svg() with horizontal run-length merging and hex color / transparency support.
+  - Add custom foreground/background hex colors and transparency support for PNG output.
+  - Stream PNG output directly via png_set_write_fn() instead of using a temporary file.
+  - Support QR_MODE_NUM and QR_MODE_AN modes and binary-safe QR_MODE_8 encoding.
+  - Validate qr_encode() argument ranges to avoid zend_long to int truncation.
+  - Include extension, libqrencode, and libpng versions in phpinfo().
+  - Replace XtOffsetOf() with standard offsetof() for PHP 8.6 compatibility.
+  - Add ZTS builds to CI, add LICENSE and composer.json (PIE), and remove legacy Doxygen files.
+
 Version 0.13 2026/12/19
   - Fix memory, libpng struct, and temporary file leaks on qr_save() error paths.
   - Reject qr_save() filenames containing embedded null bytes.
