@@ -1,13 +1,13 @@
 # php-qrencode
 
-A PHP extension that generates QR codes as PNG images, using
+A PHP extension that generates QR codes as PNG and SVG images, using
 [libqrencode](https://fukuchi.org/works/qrencode/).
 
 [繁體中文](#繁體中文)
 
 ## Requirements
 
-- PHP. CI tests versions 8.1 to 8.6.
+- PHP 8.1+. CI tests versions 8.1 to 8.6 (NTS and ZTS).
 - libqrencode and libpng, including their development headers
 
 On Debian or Ubuntu:
@@ -36,15 +36,33 @@ If libqrencode is not in a default location, use
 
 ## Usage
 
+Object-oriented API (`QrCode`):
+
+```php
+<?php
+$qr = QrCode::encode('https://example.com/', 0, QR_ECLEVEL_M);
+if ($qr !== false) {
+    // Save as PNG (supports custom hex colors and null for transparent background)
+    $qr->save('qrcode.png', 4, 2, '#111827', '#ffffff');
+
+    // Get PNG or SVG directly as a string
+    $png = $qr->toPng(4, 2, '#000', null);
+    $svg = $qr->toSvg(4, 2, '#000', null);
+}
+```
+
+Procedural API (backwards-compatible):
+
 ```php
 <?php
 $qr = qr_encode('test for qrcode');
 if ($qr !== false) {
     qr_save($qr, 'qrcode.png');
+    $svg = qr_svg($qr);
 }
 ```
 
-To send the image straight to a browser:
+To send a PNG image straight to a browser:
 
 ```php
 <?php
@@ -55,7 +73,7 @@ if ($qr !== false) {
 }
 ```
 
-## Functions
+## Functions & Class
 
 ```text
 qr_encode(string $text, int $version = 1, int $level = QR_ECLEVEL_L, int $mode = QR_MODE_8, int $casesenstitive = 1): resource|false
@@ -78,11 +96,11 @@ argument restrictions, and examples.
 
 ## 繁體中文
 
-這是用 [libqrencode](https://fukuchi.org/works/qrencode/) 產生 QR code PNG 圖片的 PHP extension。
+這是用 [libqrencode](https://fukuchi.org/works/qrencode/) 產生 QR code PNG 與 SVG 圖片的 PHP extension。
 
 ### 系統需求
 
-- PHP。CI 測試 8.1 到 8.6 版。
+- PHP 8.1+。CI 測試 8.1 到 8.6 版（NTS 與 ZTS）。
 - libqrencode 和 libpng，以及它們的開發標頭檔
 
 Debian 或 Ubuntu 可執行：
@@ -110,15 +128,33 @@ extension=qrencode
 
 ### 使用方式
 
+物件導向 API（`QrCode`）：
+
+```php
+<?php
+$qr = QrCode::encode('https://example.com/', 0, QR_ECLEVEL_M);
+if ($qr !== false) {
+    // 儲存為 PNG（支援自訂十六進位色碼，背景傳入 null 為透明）
+    $qr->save('qrcode.png', 4, 2, '#111827', '#ffffff');
+
+    // 直接取得 PNG 或 SVG 字串
+    $png = $qr->toPng(4, 2, '#000', null);
+    $svg = $qr->toSvg(4, 2, '#000', null);
+}
+```
+
+函式型 API（向後相容）：
+
 ```php
 <?php
 $qr = qr_encode('test for qrcode');
 if ($qr !== false) {
     qr_save($qr, 'qrcode.png');
+    $svg = qr_svg($qr);
 }
 ```
 
-直接將圖片送到瀏覽器：
+直接將 PNG 圖片送到瀏覽器：
 
 ```php
 <?php
@@ -129,6 +165,6 @@ if ($qr !== false) {
 }
 ```
 
-### 函式
+### 函式與類別
 
-函式簽章請參閱上方的 [Functions](#functions)。參數、常數、引數限制和範例請參閱[函式參考](docs/functions.zh-TW.md)。
+完整簽章請參閱上方的 [Functions & Class](#functions--class)。參數、常數、引數限制和範例請參閱[函式參考](docs/functions.zh-TW.md)。
