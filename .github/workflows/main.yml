@@ -27,9 +27,9 @@ jobs:
           - linux
         include:
           # Linux
-          - { name: linux, compiler: 'gcc', os: ubuntu-24.04 }
+          - { name: linux, compiler: 'gcc', os: ubuntu-24.04, cflags: '-O2 -g -Wall -Wextra -Werror' }
           # Pre-release PHP: remove once 8.6 is generally available.
-          - { php: '8.6', experimental: true }
+          - { php: '8.6', experimental: true, cflags: '-O2 -g -Wall -Wextra' }
     steps:
       - uses: actions/checkout@v6
         with:
@@ -51,7 +51,7 @@ jobs:
           ./configure
         env:
           CC: ${{ matrix.compiler }}
-          CFLAGS: "-O2 -g -Wall -Wextra"
+          CFLAGS: ${{ matrix.cflags }}
       - name: Compile
         run: |
           make -j"$(getconf _NPROCESSORS_ONLN)"

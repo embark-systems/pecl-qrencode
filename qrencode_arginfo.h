@@ -26,12 +26,21 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_MASK_EX(arginfo_qr_svg, 0, 1, MAY_BE_STRING|MAY_
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, bg, IS_STRING, 1, "'#fff'")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, style, IS_STRING, 0, "'square'")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, title, IS_STRING, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, responsive, _IS_BOOL, 0, "false")
 ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_INFO_EX(arginfo_class_QrCode___construct, 0, 0, 0)
 ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_OBJ_TYPE_MASK_EX(arginfo_class_QrCode_encode, 0, 1, QrCode, MAY_BE_FALSE)
+	ZEND_ARG_TYPE_INFO(0, text, IS_STRING, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, version, IS_LONG, 0, "1")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, level, IS_LONG, 0, "QR_ECLEVEL_L")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, mode, IS_LONG, 0, "QR_MODE_8")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, caseSensitive, _IS_BOOL, 0, "true")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_INFO_EX(arginfo_class_QrCode_encodeOrFail, 0, 1, QrCode, 0)
 	ZEND_ARG_TYPE_INFO(0, text, IS_STRING, 0)
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, version, IS_LONG, 0, "1")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, level, IS_LONG, 0, "QR_ECLEVEL_L")
@@ -74,9 +83,30 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_MASK_EX(arginfo_class_QrCode_toSvg, 0, 0, MAY_BE
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, bg, IS_STRING, 1, "'#fff'")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, style, IS_STRING, 0, "'square'")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, title, IS_STRING, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, responsive, _IS_BOOL, 0, "false")
 ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_MASK_EX(arginfo_class_QrCode_toPng, 0, 0, MAY_BE_STRING|MAY_BE_FALSE)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, size, IS_LONG, 0, "3")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, margin, IS_LONG, 0, "4")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, fg, IS_STRING, 0, "'#000'")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, bg, IS_STRING, 1, "'#fff'")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, dpi, IS_LONG, 1, "null")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_MASK_EX(arginfo_class_QrCode_toDataUri, 0, 0, MAY_BE_STRING|MAY_BE_FALSE)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, format, IS_STRING, 0, "'png'")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, size, IS_LONG, 0, "3")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, margin, IS_LONG, 0, "4")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, fg, IS_STRING, 0, "'#000'")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, bg, IS_STRING, 1, "'#fff'")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, style, IS_STRING, 0, "'square'")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, title, IS_STRING, 1, "null")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, dpi, IS_LONG, 1, "null")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_QrCode_toStream, 0, 1, _IS_BOOL, 0)
+	ZEND_ARG_INFO(0, stream)
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, size, IS_LONG, 0, "3")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, margin, IS_LONG, 0, "4")
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, fg, IS_STRING, 0, "'#000'")
@@ -99,6 +129,7 @@ ZEND_FUNCTION(qr_save);
 ZEND_FUNCTION(qr_svg);
 ZEND_METHOD(QrCode, __construct);
 ZEND_METHOD(QrCode, encode);
+ZEND_METHOD(QrCode, encodeOrFail);
 ZEND_METHOD(QrCode, encodeMicro);
 ZEND_METHOD(QrCode, encodeSegments);
 ZEND_METHOD(QrCode, getWidth);
@@ -107,6 +138,8 @@ ZEND_METHOD(QrCode, getMatrix);
 ZEND_METHOD(QrCode, toAscii);
 ZEND_METHOD(QrCode, toSvg);
 ZEND_METHOD(QrCode, toPng);
+ZEND_METHOD(QrCode, toDataUri);
+ZEND_METHOD(QrCode, toStream);
 ZEND_METHOD(QrCode, save);
 
 
@@ -120,6 +153,7 @@ static const zend_function_entry ext_functions[] = {
 static const zend_function_entry class_QrCode_methods[] = {
 	ZEND_ME(QrCode, __construct, arginfo_class_QrCode___construct, ZEND_ACC_PRIVATE)
 	ZEND_ME(QrCode, encode, arginfo_class_QrCode_encode, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(QrCode, encodeOrFail, arginfo_class_QrCode_encodeOrFail, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(QrCode, encodeMicro, arginfo_class_QrCode_encodeMicro, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(QrCode, encodeSegments, arginfo_class_QrCode_encodeSegments, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(QrCode, getWidth, arginfo_class_QrCode_getWidth, ZEND_ACC_PUBLIC)
@@ -128,6 +162,8 @@ static const zend_function_entry class_QrCode_methods[] = {
 	ZEND_ME(QrCode, toAscii, arginfo_class_QrCode_toAscii, ZEND_ACC_PUBLIC)
 	ZEND_ME(QrCode, toSvg, arginfo_class_QrCode_toSvg, ZEND_ACC_PUBLIC)
 	ZEND_ME(QrCode, toPng, arginfo_class_QrCode_toPng, ZEND_ACC_PUBLIC)
+	ZEND_ME(QrCode, toDataUri, arginfo_class_QrCode_toDataUri, ZEND_ACC_PUBLIC)
+	ZEND_ME(QrCode, toStream, arginfo_class_QrCode_toStream, ZEND_ACC_PUBLIC)
 	ZEND_ME(QrCode, save, arginfo_class_QrCode_save, ZEND_ACC_PUBLIC)
 	ZEND_FE_END
 };

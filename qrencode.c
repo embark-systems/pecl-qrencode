@@ -21,9 +21,13 @@
 
 #include "php.h"
 #include "ext/standard/info.h"
+#include "ext/standard/base64.h"
+#include "ext/spl/spl_exceptions.h"
+#include "zend_exceptions.h"
 #include "php_qrencode.h"
 #include "zend_smart_str.h"
 #include "qrencode_arginfo.h"
+#include <errno.h>
 #include <limits.h>
 #include <stddef.h>
 #include <qrencode.h>
@@ -79,6 +83,22 @@ static void qr_free_object(zend_object *object) {
     zend_object_std_dtor(&intern->std);
 }
 
+static HashTable *qr_get_debug_info(zend_object *object, int *is_temp) {
+    qr_object *intern = qr_obj_from_obj(object);
+    HashTable *debug_info;
+
+    *is_temp = 1;
+    debug_info = zend_new_array(2);
+    if (intern->code != NULL) {
+        zval zv;
+        ZVAL_LONG(&zv, intern->code->version);
+        zend_hash_str_update(debug_info, "version", sizeof("version") - 1, &zv);
+        ZVAL_LONG(&zv, intern->code->width);
+        zend_hash_str_update(debug_info, "width", sizeof("width") - 1, &zv);
+    }
+    return debug_info;
+}
+
 static void qr_png_write_cb(png_structp png_ptr, png_bytep data, png_size_t length) {
     if (php_write(data, length) != length) {
         png_error(png_ptr, "Failed to write PNG output");
@@ -88,6 +108,14 @@ static void qr_png_write_cb(png_structp png_ptr, png_bytep data, png_size_t leng
 static void qr_png_write_buf_cb(png_structp png_ptr, png_bytep data, png_size_t length) {
     smart_str *buf = (smart_str *)png_get_io_ptr(png_ptr);
     smart_str_appendl(buf, (const char *)data, length);
+}
+
+static void qr_png_write_stream_cb(png_structp png_ptr, png_bytep data, png_size_t length) {
+    php_stream *stream = (php_stream *)png_get_io_ptr(png_ptr);
+    ssize_t written = php_stream_write(stream, (const char *)data, length);
+    if (written < 0 || (size_t)written != length) {
+        png_error(png_ptr, "Failed to write PNG to stream");
+    }
 }
 
 static void qr_png_flush_cb(png_structp png_ptr) {
@@ -269,7 +297,8 @@ static QRcode *qr_encode_internal(const char *text, size_t text_len,
     return code;
 }
 
-static int qr_write_png_ex(const QRcode *code, const char *filename, smart_str *out_buf,
+static int qr_write_png_ex(const QRcode *code, const char *filename,
+        smart_str *out_buf, php_stream *out_stream,
         zend_long size, zend_long margin,
         const char *fg, size_t fg_len, const char *bg, size_t bg_len,
         zend_long dpi, int has_dpi) {
@@ -352,6 +381,8 @@ static int qr_write_png_ex(const QRcode *code, const char *filename, smart_str *
 
     if (fp) {
         png_init_io(png_ptr, fp);
+    } else if (out_stream) {
+        png_set_write_fn(png_ptr, out_stream, qr_png_write_stream_cb, qr_png_flush_cb);
     } else if (out_buf) {
         png_set_write_fn(png_ptr, out_buf, qr_png_write_buf_cb, qr_png_flush_cb);
     } else {
@@ -483,7 +514,7 @@ static void qr_append_fixed_fraction(smart_str *out, zend_long numer, zend_long 
 static zend_string *qr_render_svg(const QRcode *code, zend_long size, zend_long margin,
         const char *fg, size_t fg_len, const char *bg, size_t bg_len,
         const char *style, size_t style_len,
-        const char *title, size_t title_len) {
+        const char *title, size_t title_len, int responsive) {
     zend_long width, realwidth, x, y;
     unsigned char *p;
     smart_str svg = {0};
@@ -516,11 +547,15 @@ static zend_string *qr_render_svg(const QRcode *code, zend_long size, zend_long 
     width = code->width;
     realwidth = (width + margin * 2) * size;
 
-    smart_str_appends(&svg, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"");
-    smart_str_append_long(&svg, realwidth);
-    smart_str_appends(&svg, "\" height=\"");
-    smart_str_append_long(&svg, realwidth);
-    smart_str_appends(&svg, "\" viewBox=\"0 0 ");
+    smart_str_appends(&svg, "<svg xmlns=\"http://www.w3.org/2000/svg\"");
+    if (!responsive) {
+        smart_str_appends(&svg, " width=\"");
+        smart_str_append_long(&svg, realwidth);
+        smart_str_appends(&svg, "\" height=\"");
+        smart_str_append_long(&svg, realwidth);
+        smart_str_appendc(&svg, '"');
+    }
+    smart_str_appends(&svg, " viewBox=\"0 0 ");
     smart_str_append_long(&svg, realwidth);
     smart_str_appendc(&svg, ' ');
     smart_str_append_long(&svg, realwidth);
@@ -672,6 +707,7 @@ PHP_MINIT_FUNCTION(qrencode) {
     qr_object_handlers.offset = offsetof(qr_object, std);
     qr_object_handlers.free_obj = qr_free_object;
     qr_object_handlers.clone_obj = NULL;
+    qr_object_handlers.get_debug_info = qr_get_debug_info;
 
     REGISTER_LONG_CONSTANT("QR_MODE_NUL",
             QR_MODE_NUL, CONST_CS | CONST_PERSISTENT);
@@ -837,23 +873,24 @@ PHP_FUNCTION(qr_save) {
             RETURN_FALSE;
     }
 
-    RETURN_BOOL(qr_write_png_ex(qr->c, filename, NULL, size, margin, fg, fg_len, bg, bg_len, dpi, has_dpi) == SUCCESS);
+    RETURN_BOOL(qr_write_png_ex(qr->c, filename, NULL, NULL, size, margin, fg, fg_len, bg, bg_len, dpi, has_dpi) == SUCCESS);
 }
 /* }}} */
 
-/* {{{ string|false qr_svg (resource link, [int size, int margin, string fg, ?string bg, string style, ?string title]); */
+/* {{{ string|false qr_svg (resource link, [int size, int margin, string fg, ?string bg, string style, ?string title, bool responsive]); */
 PHP_FUNCTION(qr_svg) {
     zval *link = NULL;
     zend_long size = 3, margin = 4;
     char *fg = "#000", *bg = "#fff", *style = "square", *title = NULL;
     size_t fg_len = sizeof("#000") - 1, bg_len = sizeof("#fff") - 1;
     size_t style_len = sizeof("square") - 1, title_len = 0;
+    zend_bool responsive = 0;
     php_qrcode *qr = NULL;
     zend_string *svg;
 
-    if (zend_parse_parameters(ZEND_NUM_ARGS(), "r|llss!ss!",
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "r|llss!ss!b",
                 &link, &size, &margin, &fg, &fg_len, &bg, &bg_len,
-                &style, &style_len, &title, &title_len) == FAILURE) {
+                &style, &style_len, &title, &title_len, &responsive) == FAILURE) {
         RETURN_FALSE;
     }
 
@@ -866,7 +903,7 @@ PHP_FUNCTION(qr_svg) {
         title_len = 0;
     }
 
-    svg = qr_render_svg(qr->c, size, margin, fg, fg_len, bg, bg_len, style, style_len, title, title_len);
+    svg = qr_render_svg(qr->c, size, margin, fg, fg_len, bg, bg_len, style, style_len, title, title_len, responsive);
     if (svg == NULL) {
         RETURN_FALSE;
     }
@@ -893,6 +930,56 @@ ZEND_METHOD(QrCode, encode) {
     code = qr_encode_internal(text, text_len, version, level, mode, case_sensitive);
     if (code == NULL) {
         RETURN_FALSE;
+    }
+
+    object_init_ex(return_value, qr_ce);
+    Z_QRCODE_P(return_value)->code = code;
+}
+
+ZEND_METHOD(QrCode, encodeOrFail) {
+    char *text;
+    size_t text_len;
+    zend_long version = 1, level = QR_ECLEVEL_L, mode = QR_MODE_8;
+    zend_bool case_sensitive = 1;
+    QRcode *code;
+
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "s|lllb",
+                &text, &text_len, &version, &level, &mode, &case_sensitive) == FAILURE) {
+        RETURN_THROWS();
+    }
+
+    if (text_len == 0) {
+        zend_argument_value_error(1, "must not be empty");
+        RETURN_THROWS();
+    }
+    if (text_len > INT_MAX) {
+        zend_argument_value_error(1, "is too long to encode");
+        RETURN_THROWS();
+    }
+    if (version < 0 || version > QRSPEC_VERSION_MAX) {
+        zend_argument_value_error(2, "must be between 0 and %d", QRSPEC_VERSION_MAX);
+        RETURN_THROWS();
+    }
+    if (level < QR_ECLEVEL_L || level > QR_ECLEVEL_H) {
+        zend_argument_value_error(3, "must be a valid QR_ECLEVEL_* constant");
+        RETURN_THROWS();
+    }
+    if (mode != QR_MODE_NUM && mode != QR_MODE_AN && mode != QR_MODE_8 && mode != QR_MODE_KANJI) {
+        zend_argument_value_error(4, "must be QR_MODE_NUM, QR_MODE_AN, QR_MODE_8, or QR_MODE_KANJI");
+        RETURN_THROWS();
+    }
+
+    errno = 0;
+    code = qr_encode_internal(text, text_len, version, level, mode, case_sensitive);
+    if (code == NULL) {
+        if (errno == ERANGE) {
+            zend_value_error("Data is too long for the selected QR code version and error correction level");
+        } else if (errno == ENOMEM) {
+            zend_throw_exception(spl_ce_RuntimeException, "Out of memory while encoding QR code", 0);
+        } else {
+            zend_value_error("Unable to encode text with the given mode, version, and error correction level");
+        }
+        RETURN_THROWS();
     }
 
     object_init_ex(return_value, qr_ce);
@@ -1111,11 +1198,12 @@ ZEND_METHOD(QrCode, toSvg) {
     char *fg = "#000", *bg = "#fff", *style = "square", *title = NULL;
     size_t fg_len = sizeof("#000") - 1, bg_len = sizeof("#fff") - 1;
     size_t style_len = sizeof("square") - 1, title_len = 0;
+    zend_bool responsive = 0;
     zend_string *svg;
 
-    if (zend_parse_parameters(ZEND_NUM_ARGS(), "|llss!ss!",
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "|llss!ss!b",
                 &size, &margin, &fg, &fg_len, &bg, &bg_len,
-                &style, &style_len, &title, &title_len) == FAILURE) {
+                &style, &style_len, &title, &title_len, &responsive) == FAILURE) {
         RETURN_FALSE;
     }
 
@@ -1131,7 +1219,7 @@ ZEND_METHOD(QrCode, toSvg) {
         title_len = 0;
     }
 
-    svg = qr_render_svg(code, size, margin, fg, fg_len, bg, bg_len, style, style_len, title, title_len);
+    svg = qr_render_svg(code, size, margin, fg, fg_len, bg, bg_len, style, style_len, title, title_len, responsive);
     if (svg == NULL) {
         RETURN_FALSE;
     }
@@ -1162,12 +1250,98 @@ ZEND_METHOD(QrCode, toPng) {
         bg_len = 0;
     }
 
-    if (qr_write_png_ex(code, NULL, &buf, size, margin, fg, fg_len, bg, bg_len, dpi, !dpi_is_null) == FAILURE) {
+    if (qr_write_png_ex(code, NULL, &buf, NULL, size, margin, fg, fg_len, bg, bg_len, dpi, !dpi_is_null) == FAILURE) {
         RETURN_FALSE;
     }
 
     smart_str_0(&buf);
     RETURN_STR(buf.s);
+}
+
+ZEND_METHOD(QrCode, toDataUri) {
+    QRcode *code;
+    char *format = "png", *fg = "#000", *bg = "#fff", *style = "square", *title = NULL;
+    size_t format_len = sizeof("png") - 1;
+    size_t fg_len = sizeof("#000") - 1, bg_len = sizeof("#fff") - 1;
+    size_t style_len = sizeof("square") - 1, title_len = 0;
+    zend_long size = 3, margin = 4, dpi = 0;
+    zend_bool dpi_is_null = 1;
+    zend_string *encoded;
+    smart_str uri = {0};
+
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "|sllss!ss!l!",
+                &format, &format_len, &size, &margin, &fg, &fg_len, &bg, &bg_len,
+                &style, &style_len, &title, &title_len, &dpi, &dpi_is_null) == FAILURE) {
+        RETURN_FALSE;
+    }
+
+    code = qr_object_get_code(ZEND_THIS);
+    if (code == NULL) {
+        RETURN_THROWS();
+    }
+
+    if (bg == NULL) {
+        bg_len = 0;
+    }
+    if (title == NULL) {
+        title_len = 0;
+    }
+
+    if (format_len == 3 && memcmp(format, "png", 3) == 0) {
+        smart_str png = {0};
+        if (qr_write_png_ex(code, NULL, &png, NULL, size, margin, fg, fg_len, bg, bg_len, dpi, !dpi_is_null) == FAILURE) {
+            RETURN_FALSE;
+        }
+        smart_str_0(&png);
+        encoded = php_base64_encode((const unsigned char *)ZSTR_VAL(png.s), ZSTR_LEN(png.s));
+        smart_str_free(&png);
+        smart_str_appends(&uri, "data:image/png;base64,");
+    } else if (format_len == 3 && memcmp(format, "svg", 3) == 0) {
+        zend_string *svg = qr_render_svg(code, size, margin, fg, fg_len, bg, bg_len, style, style_len, title, title_len, 0);
+        if (svg == NULL) {
+            RETURN_FALSE;
+        }
+        encoded = php_base64_encode((const unsigned char *)ZSTR_VAL(svg), ZSTR_LEN(svg));
+        zend_string_release(svg);
+        smart_str_appends(&uri, "data:image/svg+xml;base64,");
+    } else {
+        php_error_docref(NULL, E_WARNING, "format must be 'png' or 'svg'");
+        RETURN_FALSE;
+    }
+
+    smart_str_append(&uri, encoded);
+    zend_string_release(encoded);
+    smart_str_0(&uri);
+    RETURN_STR(uri.s);
+}
+
+ZEND_METHOD(QrCode, toStream) {
+    QRcode *code;
+    zval *zstream;
+    php_stream *stream;
+    zend_long size = 3, margin = 4, dpi = 0;
+    zend_bool dpi_is_null = 1;
+    char *fg = "#000", *bg = "#fff";
+    size_t fg_len = sizeof("#000") - 1, bg_len = sizeof("#fff") - 1;
+
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "r|llss!l!",
+                &zstream, &size, &margin, &fg, &fg_len, &bg, &bg_len,
+                &dpi, &dpi_is_null) == FAILURE) {
+        RETURN_FALSE;
+    }
+
+    code = qr_object_get_code(ZEND_THIS);
+    if (code == NULL) {
+        RETURN_THROWS();
+    }
+
+    php_stream_from_zval(stream, zstream);
+
+    if (bg == NULL) {
+        bg_len = 0;
+    }
+
+    RETURN_BOOL(qr_write_png_ex(code, NULL, NULL, stream, size, margin, fg, fg_len, bg, bg_len, dpi, !dpi_is_null) == SUCCESS);
 }
 
 ZEND_METHOD(QrCode, save) {
@@ -1200,7 +1374,7 @@ ZEND_METHOD(QrCode, save) {
         bg_len = 0;
     }
 
-    RETURN_BOOL(qr_write_png_ex(code, filename, NULL, size, margin, fg, fg_len, bg, bg_len, dpi, !dpi_is_null) == SUCCESS);
+    RETURN_BOOL(qr_write_png_ex(code, filename, NULL, NULL, size, margin, fg, fg_len, bg, bg_len, dpi, !dpi_is_null) == SUCCESS);
 }
 
 static void qr_dtor(zend_resource *rsrc) {
