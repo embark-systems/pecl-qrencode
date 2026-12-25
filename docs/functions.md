@@ -270,6 +270,12 @@ final class QrCode {
         bool $caseSensitive = true
     ): QrCode|false;
 
+    public static function encodeSegments(
+        array $segments,
+        int $version = 0,
+        int $level = QR_ECLEVEL_L
+    ): QrCode|false;
+
     public function getWidth(): int;
     public function getVersion(): int;
     public function getMatrix(): array;

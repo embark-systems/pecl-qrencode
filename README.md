@@ -104,6 +104,7 @@ qr_svg(resource $qrencode, int $size = 3, int $margin = 4, string $fg = '#000', 
 
 QrCode::encode(string $text, int $version = 1, int $level = QR_ECLEVEL_L, int $mode = QR_MODE_8, bool $caseSensitive = true): QrCode|false
 QrCode::encodeMicro(string $text, int $version = 0, int $level = QR_ECLEVEL_L, int $mode = QR_MODE_8, bool $caseSensitive = true): QrCode|false
+QrCode::encodeSegments(array $segments, int $version = 0, int $level = QR_ECLEVEL_L): QrCode|false
 QrCode::getWidth(): int
 QrCode::getVersion(): int
 QrCode::getMatrix(): array

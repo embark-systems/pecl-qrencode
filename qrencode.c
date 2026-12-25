@@ -897,6 +897,80 @@ ZEND_METHOD(QrCode, encodeMicro) {
     Z_QRCODE_P(return_value)->code = code;
 }
 
+ZEND_METHOD(QrCode, encodeSegments) {
+    HashTable *segments;
+    zend_long version = 0, level = QR_ECLEVEL_L;
+    zval *entry;
+    QRinput *input;
+    QRcode *code;
+
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "h|ll",
+                &segments, &version, &level) == FAILURE) {
+        RETURN_FALSE;
+    }
+
+    if (zend_hash_num_elements(segments) == 0
+            || version < 0 || version > QRSPEC_VERSION_MAX
+            || level < QR_ECLEVEL_L || level > QR_ECLEVEL_H) {
+        RETURN_FALSE;
+    }
+
+    input = QRinput_new2((int)version, (QRecLevel)level);
+    if (input == NULL) {
+        RETURN_FALSE;
+    }
+
+    ZEND_HASH_FOREACH_VAL(segments, entry) {
+        zval *zmode, *zdata;
+        zend_long mode;
+        const char *data;
+        size_t data_len;
+
+        if (Z_TYPE_P(entry) != IS_ARRAY) {
+            php_error_docref(NULL, E_WARNING,
+                    "each segment must be an array with 'mode' and 'data' keys");
+            QRinput_free(input);
+            RETURN_FALSE;
+        }
+
+        zmode = zend_hash_str_find(Z_ARRVAL_P(entry), "mode", sizeof("mode") - 1);
+        zdata = zend_hash_str_find(Z_ARRVAL_P(entry), "data", sizeof("data") - 1);
+        if (zmode == NULL || zdata == NULL
+                || Z_TYPE_P(zmode) != IS_LONG || Z_TYPE_P(zdata) != IS_STRING) {
+            php_error_docref(NULL, E_WARNING,
+                    "each segment must contain integer 'mode' and string 'data'");
+            QRinput_free(input);
+            RETURN_FALSE;
+        }
+
+        mode = Z_LVAL_P(zmode);
+        data = Z_STRVAL_P(zdata);
+        data_len = Z_STRLEN_P(zdata);
+
+        if (data_len == 0 || data_len > INT_MAX
+                || (mode != QR_MODE_NUM && mode != QR_MODE_AN
+                    && mode != QR_MODE_8 && mode != QR_MODE_KANJI)) {
+            QRinput_free(input);
+            RETURN_FALSE;
+        }
+
+        if (QRinput_append(input, (QRencodeMode)mode, (int)data_len,
+                    (const unsigned char *)data) != 0) {
+            QRinput_free(input);
+            RETURN_FALSE;
+        }
+    } ZEND_HASH_FOREACH_END();
+
+    code = QRcode_encodeInput(input);
+    QRinput_free(input);
+    if (code == NULL) {
+        RETURN_FALSE;
+    }
+
+    object_init_ex(return_value, qr_ce);
+    Z_QRCODE_P(return_value)->code = code;
+}
+
 ZEND_METHOD(QrCode, getWidth) {
     QRcode *code;
 

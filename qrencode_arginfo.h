@@ -47,6 +47,12 @@ ZEND_BEGIN_ARG_WITH_RETURN_OBJ_TYPE_MASK_EX(arginfo_class_QrCode_encodeMicro, 0,
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, caseSensitive, _IS_BOOL, 0, "true")
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_OBJ_TYPE_MASK_EX(arginfo_class_QrCode_encodeSegments, 0, 1, QrCode, MAY_BE_FALSE)
+	ZEND_ARG_TYPE_INFO(0, segments, IS_ARRAY, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, version, IS_LONG, 0, "0")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, level, IS_LONG, 0, "QR_ECLEVEL_L")
+ZEND_END_ARG_INFO()
+
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_QrCode_getWidth, 0, 0, IS_LONG, 0)
 ZEND_END_ARG_INFO()
 
@@ -94,6 +100,7 @@ ZEND_FUNCTION(qr_svg);
 ZEND_METHOD(QrCode, __construct);
 ZEND_METHOD(QrCode, encode);
 ZEND_METHOD(QrCode, encodeMicro);
+ZEND_METHOD(QrCode, encodeSegments);
 ZEND_METHOD(QrCode, getWidth);
 ZEND_METHOD(QrCode, getVersion);
 ZEND_METHOD(QrCode, getMatrix);
@@ -114,6 +121,7 @@ static const zend_function_entry class_QrCode_methods[] = {
 	ZEND_ME(QrCode, __construct, arginfo_class_QrCode___construct, ZEND_ACC_PRIVATE)
 	ZEND_ME(QrCode, encode, arginfo_class_QrCode_encode, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(QrCode, encodeMicro, arginfo_class_QrCode_encodeMicro, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
+	ZEND_ME(QrCode, encodeSegments, arginfo_class_QrCode_encodeSegments, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(QrCode, getWidth, arginfo_class_QrCode_getWidth, ZEND_ACC_PUBLIC)
 	ZEND_ME(QrCode, getVersion, arginfo_class_QrCode_getVersion, ZEND_ACC_PUBLIC)
 	ZEND_ME(QrCode, getMatrix, arginfo_class_QrCode_getMatrix, ZEND_ACC_PUBLIC)

@@ -1,0 +1,13 @@
+ARG_WITH("qrencode", "for qrencode support", "no");
+
+if (PHP_QRENCODE != "no") {
+	if (CHECK_HEADER_ADD_INCLUDE("qrencode.h", "CFLAGS_QRENCODE", PHP_QRENCODE + "\\include;" + PHP_PHP_BUILD + "\\include") &&
+		CHECK_HEADER_ADD_INCLUDE("png.h", "CFLAGS_QRENCODE", PHP_QRENCODE + "\\include;" + PHP_PHP_BUILD + "\\include") &&
+		CHECK_LIB("qrencode.lib;libqrencode.lib", "qrencode", PHP_QRENCODE + "\\lib;" + PHP_PHP_BUILD + "\\lib") &&
+		CHECK_LIB("libpng.lib;libpng16.lib;png.lib", "qrencode", PHP_QRENCODE + "\\lib;" + PHP_PHP_BUILD + "\\lib")) {
+		EXTENSION("qrencode", "qrencode.c", PHP_QRENCODE_SHARED, "/DZEND_ENABLE_STATIC_TSRMLS_CACHE=1");
+		AC_DEFINE("HAVE_QRENCODE", 1, "Have qrencode support");
+	} else {
+		WARNING("qrencode not enabled; libraries and headers not found");
+	}
+}
