@@ -208,6 +208,18 @@ static QRcode *qr_encode_micro_internal(const char *text, size_t text_len,
         return NULL;
     }
 
+    /* libqrencode requires an explicit Micro QR version (1..4); try smallest first. */
+    if (version == 0) {
+        zend_long v;
+        for (v = 1; v <= MQRSPEC_VERSION_MAX; v++) {
+            code = qr_encode_micro_internal(text, text_len, v, level, mode, casesensitive);
+            if (code != NULL) {
+                return code;
+            }
+        }
+        return NULL;
+    }
+
     if (mode == QR_MODE_8) {
         code = QRcode_encodeDataMQR((int)text_len, (const unsigned char *)text,
                 (int)version, (QRecLevel)level);
