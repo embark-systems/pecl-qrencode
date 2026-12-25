@@ -18,6 +18,14 @@ sudo apt-get install libqrencode-dev libpng-dev
 
 ## Installation
 
+With [PIE](https://github.com/php/pie):
+
+```bash
+pie install embark-systems/qrencode
+```
+
+Or build from source:
+
 ```bash
 phpize
 ./configure
@@ -96,7 +104,9 @@ qr_svg(resource $qrencode, int $size = 3, int $margin = 4, string $fg = '#000', 
 
 QrCode::encode(string $text, int $version = 1, int $level = QR_ECLEVEL_L, int $mode = QR_MODE_8, bool $caseSensitive = true): QrCode|false
 QrCode::getWidth(): int
+QrCode::getVersion(): int
 QrCode::getMatrix(): array
+QrCode::toAscii(int $margin = 1, bool $invert = false): string|false
 QrCode::toSvg(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false
 QrCode::toPng(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false
 QrCode::save(?string $filename = null, int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): bool
@@ -121,6 +131,14 @@ sudo apt-get install libqrencode-dev libpng-dev
 ```
 
 ### 安裝
+
+使用 [PIE](https://github.com/php/pie)：
+
+```bash
+pie install embark-systems/qrencode
+```
+
+或從原始碼編譯：
 
 ```bash
 phpize

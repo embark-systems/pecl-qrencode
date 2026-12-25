@@ -27,6 +27,9 @@ var_dump(qr_encode('hello', 0, QR_ECLEVEL_L, QR_MODE_AN));
 
 // Binary-safe 8-bit mode with embedded NUL byte
 var_dump(is_resource(qr_encode("a\0b", 0, QR_ECLEVEL_L, QR_MODE_8)));
+
+// Kanji mode (Shift-JIS "日本語")
+var_dump(is_resource(qr_encode("\x93\xFA\x96\x7B\x8C\xEA", 0, QR_ECLEVEL_L, QR_MODE_KANJI)));
 ?>
 --EXPECT--
 bool(false)
@@ -44,4 +47,5 @@ bool(true)
 bool(false)
 bool(true)
 bool(false)
+bool(true)
 bool(true)

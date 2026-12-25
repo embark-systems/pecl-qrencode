@@ -39,7 +39,15 @@ ZEND_END_ARG_INFO()
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_QrCode_getWidth, 0, 0, IS_LONG, 0)
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_QrCode_getVersion, 0, 0, IS_LONG, 0)
+ZEND_END_ARG_INFO()
+
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_class_QrCode_getMatrix, 0, 0, IS_ARRAY, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_MASK_EX(arginfo_class_QrCode_toAscii, 0, 0, MAY_BE_STRING|MAY_BE_FALSE)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, margin, IS_LONG, 0, "1")
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, invert, _IS_BOOL, 0, "false")
 ZEND_END_ARG_INFO()
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_MASK_EX(arginfo_class_QrCode_toSvg, 0, 0, MAY_BE_STRING|MAY_BE_FALSE)
@@ -71,7 +79,9 @@ ZEND_FUNCTION(qr_svg);
 ZEND_METHOD(QrCode, __construct);
 ZEND_METHOD(QrCode, encode);
 ZEND_METHOD(QrCode, getWidth);
+ZEND_METHOD(QrCode, getVersion);
 ZEND_METHOD(QrCode, getMatrix);
+ZEND_METHOD(QrCode, toAscii);
 ZEND_METHOD(QrCode, toSvg);
 ZEND_METHOD(QrCode, toPng);
 ZEND_METHOD(QrCode, save);
@@ -88,7 +98,9 @@ static const zend_function_entry class_QrCode_methods[] = {
 	ZEND_ME(QrCode, __construct, arginfo_class_QrCode___construct, ZEND_ACC_PRIVATE)
 	ZEND_ME(QrCode, encode, arginfo_class_QrCode_encode, ZEND_ACC_PUBLIC|ZEND_ACC_STATIC)
 	ZEND_ME(QrCode, getWidth, arginfo_class_QrCode_getWidth, ZEND_ACC_PUBLIC)
+	ZEND_ME(QrCode, getVersion, arginfo_class_QrCode_getVersion, ZEND_ACC_PUBLIC)
 	ZEND_ME(QrCode, getMatrix, arginfo_class_QrCode_getMatrix, ZEND_ACC_PUBLIC)
+	ZEND_ME(QrCode, toAscii, arginfo_class_QrCode_toAscii, ZEND_ACC_PUBLIC)
 	ZEND_ME(QrCode, toSvg, arginfo_class_QrCode_toSvg, ZEND_ACC_PUBLIC)
 	ZEND_ME(QrCode, toPng, arginfo_class_QrCode_toPng, ZEND_ACC_PUBLIC)
 	ZEND_ME(QrCode, save, arginfo_class_QrCode_save, ZEND_ACC_PUBLIC)

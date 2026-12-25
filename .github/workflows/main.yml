@@ -51,6 +51,7 @@ jobs:
           ./configure
         env:
           CC: ${{ matrix.compiler }}
+          CFLAGS: "-O2 -g -Wall -Wextra"
       - name: Compile
         run: |
           make -j"$(getconf _NPROCESSORS_ONLN)"
@@ -64,3 +65,37 @@ jobs:
           NO_INTERACTION: 1
           REPORT_EXIT_STATUS: 1
           TEST_PHP_ARGS: "--show-diff"
+
+  valgrind:
+    name: valgrind / php-8.4-nts-linux-gcc
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+        env:
+          phpts: nts
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libqrencode-dev libpng-dev valgrind
+      - name: phpize
+        run: phpize
+      - name: Configure
+        run: ./configure
+        env:
+          CC: gcc
+          CFLAGS: "-O0 -g -Wall -Wextra"
+      - name: Compile
+        run: make -j"$(getconf _NPROCESSORS_ONLN)"
+      - name: Run Tests with Valgrind
+        run: make test
+        env:
+          NO_INTERACTION: 1
+          REPORT_EXIT_STATUS: 1
+          USE_ZEND_ALLOC: 0
+          TEST_PHP_ARGS: "--show-diff -m"

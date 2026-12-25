@@ -37,6 +37,10 @@ $colorPng = $qr->toPng(3, 4, '#112233', null);
 var_dump(is_string($colorPng));
 var_dump(str_starts_with($colorPng, "\x89PNG\r\n\x1a\n"));
 var_dump($colorPng !== $png);
+// IHDR color type byte is at offset 25 (3 = palette)
+var_dump(ord($colorPng[25]) === 3);
+var_dump(str_contains($colorPng, 'PLTE'));
+var_dump(str_contains($colorPng, 'tRNS'));
 var_dump(qr_save($res, $file, 3, 4, '#112233', '#ffeeaa'));
 var_dump(strlen(file_get_contents($file)) > 0);
 var_dump($qr->toPng(3, 4, 'not-a-color'));
@@ -77,6 +81,10 @@ bool(true)
 bool(true)
 bool(true)
 int(87)
+bool(true)
+bool(true)
+bool(true)
+bool(true)
 bool(true)
 bool(true)
 bool(true)

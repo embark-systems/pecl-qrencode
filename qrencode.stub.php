@@ -25,7 +25,11 @@ final class QrCode
 
     public function getWidth(): int {}
 
+    public function getVersion(): int {}
+
     public function getMatrix(): array {}
+
+    public function toAscii(int $margin = 1, bool $invert = false): string|false {}
 
     public function toSvg(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false {}
 

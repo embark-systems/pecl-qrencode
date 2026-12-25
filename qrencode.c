@@ -721,6 +721,19 @@ ZEND_METHOD(QrCode, getWidth) {
     RETURN_LONG(code->width);
 }
 
+ZEND_METHOD(QrCode, getVersion) {
+    QRcode *code;
+
+    ZEND_PARSE_PARAMETERS_NONE();
+
+    code = qr_object_get_code(ZEND_THIS);
+    if (code == NULL) {
+        RETURN_THROWS();
+    }
+
+    RETURN_LONG(code->version);
+}
+
 ZEND_METHOD(QrCode, getMatrix) {
     QRcode *code;
     int x, y;
@@ -744,6 +757,66 @@ ZEND_METHOD(QrCode, getMatrix) {
         }
         add_next_index_zval(return_value, &row);
     }
+}
+
+ZEND_METHOD(QrCode, toAscii) {
+    QRcode *code;
+    zend_long margin = 1;
+    zend_bool invert = 0;
+    zend_long width, total, x, y;
+    smart_str out = {0};
+
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "|lb", &margin, &invert) == FAILURE) {
+        RETURN_FALSE;
+    }
+
+    code = qr_object_get_code(ZEND_THIS);
+    if (code == NULL) {
+        RETURN_THROWS();
+    }
+
+    if (margin < 0 || margin > 100) {
+        php_error_docref(NULL, E_WARNING,
+                "margin must be between 0 and 100");
+        RETURN_FALSE;
+    }
+
+    width = code->width;
+    total = width + margin * 2;
+
+    for (y = 0; y < total; y += 2) {
+        for (x = 0; x < total; x++) {
+            int top = 0, bot = 0;
+
+            if (x >= margin && x < margin + width && y >= margin && y < margin + width) {
+                top = (code->data[(y - margin) * width + (x - margin)] & 1) ? 1 : 0;
+            }
+            if (y + 1 < total) {
+                if (x >= margin && x < margin + width && (y + 1) >= margin && (y + 1) < margin + width) {
+                    bot = (code->data[(y + 1 - margin) * width + (x - margin)] & 1) ? 1 : 0;
+                }
+            }
+
+            if (invert) {
+                top = !top;
+                bot = !bot;
+            }
+
+            if (top && bot) {
+                smart_str_appendl(&out, "\xe2\x96\x88", 3);
+            } else if (top) {
+                smart_str_appendl(&out, "\xe2\x96\x80", 3);
+            } else if (bot) {
+                smart_str_appendl(&out, "\xe2\x96\x84", 3);
+            } else {
+                smart_str_appendc(&out, ' ');
+            }
+        }
+        smart_str_appendc(&out, '\n');
+    }
+
+    smart_str_0(&out);
+    RETURN_STR(out.s);
 }
 
 ZEND_METHOD(QrCode, toSvg) {
