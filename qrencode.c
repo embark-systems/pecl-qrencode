@@ -273,13 +273,14 @@ static int qr_write_png_ex(const QRcode *code, const char *filename, smart_str *
         zend_long size, zend_long margin,
         const char *fg, size_t fg_len, const char *bg, size_t bg_len,
         zend_long dpi, int has_dpi) {
-    FILE *fp = NULL;
+    FILE *volatile fp = NULL;
     png_structp png_ptr = NULL;
     png_infop info_ptr = NULL;
-    unsigned char *row = NULL, *p, *q;
+    unsigned char *volatile row = NULL;
+    unsigned char *p, *q;
     unsigned char fg_r = 0, fg_g = 0, fg_b = 0, fg_a = 255;
     unsigned char bg_r = 255, bg_g = 255, bg_b = 255, bg_a = 255;
-    int use_palette = 0;
+    volatile int use_palette = 0;
     int x, y, xx, yy, bit;
     int realwidth;
     int row_bytes;
