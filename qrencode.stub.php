@@ -6,7 +6,7 @@
 function qr_encode(string $text, ?int $version = 1, ?int $level = QR_ECLEVEL_L, ?int $mode = QR_MODE_8, ?int $casesenstitive = 1) {}
 
 /** @param resource $qrencode */
-function qr_save($qrencode, ?string $filename = null, ?int $size = 3, ?int $margin = 4): bool {}
+function qr_save($qrencode, ?string $filename = null, ?int $size = 3, ?int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): bool {}
 
 /** @param resource $qrencode */
 function qr_svg($qrencode, int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false {}
@@ -29,5 +29,7 @@ final class QrCode
 
     public function toSvg(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false {}
 
-    public function save(?string $filename = null, int $size = 3, int $margin = 4): bool {}
+    public function toPng(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false {}
+
+    public function save(?string $filename = null, int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): bool {}
 }

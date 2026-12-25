@@ -85,6 +85,11 @@ static void qr_png_write_cb(png_structp png_ptr, png_bytep data, png_size_t leng
     }
 }
 
+static void qr_png_write_buf_cb(png_structp png_ptr, png_bytep data, png_size_t length) {
+    smart_str *buf = (smart_str *)png_get_io_ptr(png_ptr);
+    smart_str_appendl(buf, (const char *)data, length);
+}
+
 static void qr_png_flush_cb(png_structp png_ptr) {
     (void)png_ptr;
 }
@@ -124,22 +129,45 @@ static int qr_validate_dimensions(int qr_width, zend_long size, zend_long margin
     return SUCCESS;
 }
 
-static int qr_is_valid_hex_color(const char *s, size_t len) {
+static int qr_hex_val(unsigned char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+static int qr_parse_hex_color(const char *s, size_t len,
+        unsigned char *r, unsigned char *g, unsigned char *b, unsigned char *a) {
+    int h[8];
     size_t i;
 
-    if (len != 4 && len != 5 && len != 7 && len != 9) {
-        return 0;
-    }
-    if (s[0] != '#') {
+    if ((len != 4 && len != 5 && len != 7 && len != 9) || s[0] != '#') {
         return 0;
     }
     for (i = 1; i < len; i++) {
-        unsigned char c = (unsigned char)s[i];
-        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
+        h[i - 1] = qr_hex_val((unsigned char)s[i]);
+        if (h[i - 1] < 0) {
             return 0;
         }
     }
+
+    if (len == 4 || len == 5) {
+        *r = (unsigned char)(h[0] * 17);
+        *g = (unsigned char)(h[1] * 17);
+        *b = (unsigned char)(h[2] * 17);
+        *a = (len == 5) ? (unsigned char)(h[3] * 17) : 255;
+    } else {
+        *r = (unsigned char)((h[0] << 4) | h[1]);
+        *g = (unsigned char)((h[2] << 4) | h[3]);
+        *b = (unsigned char)((h[4] << 4) | h[5]);
+        *a = (len == 9) ? (unsigned char)((h[6] << 4) | h[7]) : 255;
+    }
     return 1;
+}
+
+static int qr_is_valid_hex_color(const char *s, size_t len) {
+    unsigned char r, g, b, a;
+    return qr_parse_hex_color(s, len, &r, &g, &b, &a);
 }
 
 static QRcode *qr_encode_internal(const char *text, size_t text_len,
@@ -172,17 +200,40 @@ static QRcode *qr_encode_internal(const char *text, size_t text_len,
     return code;
 }
 
-static int qr_write_png(const QRcode *code, const char *filename,
-        zend_long size, zend_long margin) {
+static int qr_write_png_ex(const QRcode *code, const char *filename, smart_str *out_buf,
+        zend_long size, zend_long margin,
+        const char *fg, size_t fg_len, const char *bg, size_t bg_len) {
     FILE *fp = NULL;
     png_structp png_ptr = NULL;
     png_infop info_ptr = NULL;
     unsigned char *row = NULL, *p, *q;
+    unsigned char fg_r = 0, fg_g = 0, fg_b = 0, fg_a = 255;
+    unsigned char bg_r = 255, bg_g = 255, bg_b = 255, bg_a = 255;
+    int use_palette = 0;
     int x, y, xx, yy, bit;
     int realwidth;
+    int row_bytes;
 
     if (qr_validate_dimensions(code->width, size, margin) == FAILURE) {
         return FAILURE;
+    }
+
+    if (!qr_parse_hex_color(fg, fg_len, &fg_r, &fg_g, &fg_b, &fg_a)) {
+        php_error_docref(NULL, E_WARNING,
+                "foreground color must be a hex color (e.g. #000 or #000000)");
+        return FAILURE;
+    }
+
+    if (bg != NULL && !qr_parse_hex_color(bg, bg_len, &bg_r, &bg_g, &bg_b, &bg_a)) {
+        php_error_docref(NULL, E_WARNING,
+                "background color must be a hex color or null");
+        return FAILURE;
+    }
+
+    /* Keep 1-bit grayscale output for default black-on-white for byte-level compatibility. */
+    if (!(fg_r == 0 && fg_g == 0 && fg_b == 0 && fg_a == 255
+            && bg != NULL && bg_r == 255 && bg_g == 255 && bg_b == 255 && bg_a == 255)) {
+        use_palette = 1;
     }
 
     if (filename) {
@@ -198,7 +249,8 @@ static int qr_write_png(const QRcode *code, const char *filename,
     }
 
     realwidth = (code->width + (int)margin * 2) * (int)size;
-    row = (unsigned char *)emalloc((realwidth + 7) / 8);
+    row_bytes = (realwidth + 7) / 8;
+    row = (unsigned char *)emalloc(row_bytes);
 
     png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING,
             NULL, NULL, NULL);
@@ -223,28 +275,57 @@ static int qr_write_png(const QRcode *code, const char *filename,
 
     if (fp) {
         png_init_io(png_ptr, fp);
+    } else if (out_buf) {
+        png_set_write_fn(png_ptr, out_buf, qr_png_write_buf_cb, qr_png_flush_cb);
     } else {
         png_set_write_fn(png_ptr, NULL, qr_png_write_cb, qr_png_flush_cb);
     }
 
-    png_set_IHDR(png_ptr, info_ptr, realwidth, realwidth, 1,
-            PNG_COLOR_TYPE_GRAY, PNG_INTERLACE_NONE,
-            PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+    if (use_palette) {
+        png_color palette[2];
+        palette[0].red = bg_r;
+        palette[0].green = bg_g;
+        palette[0].blue = bg_b;
+        palette[1].red = fg_r;
+        palette[1].green = fg_g;
+        palette[1].blue = fg_b;
+
+        png_set_IHDR(png_ptr, info_ptr, realwidth, realwidth, 1,
+                PNG_COLOR_TYPE_PALETTE, PNG_INTERLACE_NONE,
+                PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+        png_set_PLTE(png_ptr, info_ptr, palette, 2);
+
+        if (bg == NULL || bg_a < 255 || fg_a < 255) {
+            png_byte trans[2];
+            trans[0] = (bg == NULL) ? 0 : bg_a;
+            trans[1] = fg_a;
+            png_set_tRNS(png_ptr, info_ptr, trans, (fg_a < 255) ? 2 : 1, NULL);
+        }
+    } else {
+        png_set_IHDR(png_ptr, info_ptr, realwidth, realwidth, 1,
+                PNG_COLOR_TYPE_GRAY, PNG_INTERLACE_NONE,
+                PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+    }
+
     png_write_info(png_ptr, info_ptr);
 
-    memset(row, 0xff, (realwidth + 7) / 8);
+    memset(row, use_palette ? 0x00 : 0xff, row_bytes);
     for (y = 0; y < (int)margin * (int)size; y++)
         png_write_row(png_ptr, row);
 
     p = code->data;
     for (y = 0; y < code->width; y++) {
-        memset(row, 0xff, (realwidth + 7) / 8);
+        memset(row, use_palette ? 0x00 : 0xff, row_bytes);
         q = row;
         q += (int)margin * (int)size / 8;
         bit = 7 - ((int)margin * (int)size % 8);
         for (x = 0; x < code->width; x++) {
             for (xx = 0; xx < (int)size; xx++) {
-                *q ^= (*p & 1) << bit;
+                if (use_palette) {
+                    *q |= (*p & 1) << bit;
+                } else {
+                    *q ^= (*p & 1) << bit;
+                }
                 bit--;
                 if (bit < 0) {
                     q++;
@@ -258,7 +339,7 @@ static int qr_write_png(const QRcode *code, const char *filename,
             png_write_row(png_ptr, row);
     }
 
-    memset(row, 0xff, (realwidth + 7) / 8);
+    memset(row, use_palette ? 0x00 : 0xff, row_bytes);
     for (y = 0; y < (int)margin * (int)size; y++)
         png_write_row(png_ptr, row);
 
@@ -290,6 +371,9 @@ cleanup:
     }
     if (fp) {
         fclose(fp);
+    }
+    if (out_buf) {
+        smart_str_free(out_buf);
     }
     return FAILURE;
 }
@@ -471,18 +555,20 @@ PHP_FUNCTION(qr_encode) {
 }
 /* }}} */
 
-/* {{{ bool qr_save (resource link, [string filename, int size, int margin]); */
+/* {{{ bool qr_save (resource link, [string filename, int size, int margin, string fg, ?string bg]); */
 PHP_FUNCTION(qr_save) {
-    zval *link = NULL, *arg2 = NULL, *arg3 = NULL, *arg4 = NULL;
+    zval *link = NULL, *arg2 = NULL, *arg3 = NULL, *arg4 = NULL, *arg5 = NULL, *arg6 = NULL;
     zend_long size = 3, margin = 4;
     int argc;
     const char *filename = NULL;
+    const char *fg = "#000", *bg = "#fff";
+    size_t fg_len = sizeof("#000") - 1, bg_len = sizeof("#fff") - 1;
     php_qrcode *qr = NULL;
 
     argc = ZEND_NUM_ARGS();
 
-    if (zend_parse_parameters(argc, "r|zzz",
-                &link, &arg2, &arg3, &arg4) == FAILURE)
+    if (zend_parse_parameters(argc, "r|zzzzz",
+                &link, &arg2, &arg3, &arg4, &arg5, &arg6) == FAILURE)
         RETURN_FALSE;
 
     if (!link) {
@@ -494,6 +580,28 @@ PHP_FUNCTION(qr_save) {
     // Validate every argument before opening the output, so that an invalid
     // call cannot truncate an existing file.
     switch (argc) {
+        case 6:
+            if (Z_TYPE_P(arg6) == IS_NULL) {
+                bg = NULL;
+                bg_len = 0;
+            } else if (Z_TYPE_P(arg6) == IS_STRING) {
+                bg = Z_STRVAL_P(arg6);
+                bg_len = Z_STRLEN_P(arg6);
+            } else {
+                php_error_docref(NULL, E_WARNING,
+                        "background color must be a hex color or null");
+                RETURN_FALSE;
+            }
+            /* fallthrough */
+        case 5:
+            if (Z_TYPE_P(arg5) != IS_STRING) {
+                php_error_docref(NULL, E_WARNING,
+                        "foreground color must be a hex color (e.g. #000 or #000000)");
+                RETURN_FALSE;
+            }
+            fg = Z_STRVAL_P(arg5);
+            fg_len = Z_STRLEN_P(arg5);
+            /* fallthrough */
         case 4:
             // qr_save(resource $link, string $fn, int $size, int $margin);
             if (qr_validate_filename(arg2) == FAILURE) {
@@ -542,7 +650,7 @@ PHP_FUNCTION(qr_save) {
             RETURN_FALSE;
     }
 
-    RETURN_BOOL(qr_write_png(qr->c, filename, size, margin) == SUCCESS);
+    RETURN_BOOL(qr_write_png_ex(qr->c, filename, NULL, size, margin, fg, fg_len, bg, bg_len) == SUCCESS);
 }
 /* }}} */
 
@@ -666,14 +774,46 @@ ZEND_METHOD(QrCode, toSvg) {
     RETURN_STR(svg);
 }
 
+ZEND_METHOD(QrCode, toPng) {
+    QRcode *code;
+    zend_long size = 3, margin = 4;
+    char *fg = "#000", *bg = "#fff";
+    size_t fg_len = sizeof("#000") - 1, bg_len = sizeof("#fff") - 1;
+    smart_str buf = {0};
+
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "|llss!",
+                &size, &margin, &fg, &fg_len, &bg, &bg_len) == FAILURE) {
+        RETURN_FALSE;
+    }
+
+    code = qr_object_get_code(ZEND_THIS);
+    if (code == NULL) {
+        RETURN_THROWS();
+    }
+
+    if (bg == NULL) {
+        bg_len = 0;
+    }
+
+    if (qr_write_png_ex(code, NULL, &buf, size, margin, fg, fg_len, bg, bg_len) == FAILURE) {
+        RETURN_FALSE;
+    }
+
+    smart_str_0(&buf);
+    RETURN_STR(buf.s);
+}
+
 ZEND_METHOD(QrCode, save) {
     QRcode *code;
     char *filename = NULL;
     size_t filename_len = 0;
     zend_long size = 3, margin = 4;
+    char *fg = "#000", *bg = "#fff";
+    size_t fg_len = sizeof("#000") - 1, bg_len = sizeof("#fff") - 1;
 
-    if (zend_parse_parameters(ZEND_NUM_ARGS(), "|s!ll",
-                &filename, &filename_len, &size, &margin) == FAILURE) {
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "|s!llss!",
+                &filename, &filename_len, &size, &margin,
+                &fg, &fg_len, &bg, &bg_len) == FAILURE) {
         RETURN_FALSE;
     }
 
@@ -688,7 +828,11 @@ ZEND_METHOD(QrCode, save) {
         RETURN_FALSE;
     }
 
-    RETURN_BOOL(qr_write_png(code, filename, size, margin) == SUCCESS);
+    if (bg == NULL) {
+        bg_len = 0;
+    }
+
+    RETURN_BOOL(qr_write_png_ex(code, filename, NULL, size, margin, fg, fg_len, bg, bg_len) == SUCCESS);
 }
 
 static void qr_dtor(zend_resource *rsrc) {

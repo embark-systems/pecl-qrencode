@@ -246,7 +246,8 @@ final class QrCode {
     public function getWidth(): int;
     public function getMatrix(): array;
     public function toSvg(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false;
-    public function save(?string $filename = null, int $size = 3, int $margin = 4): bool;
+    public function toPng(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false;
+    public function save(?string $filename = null, int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): bool;
 }
 ```
 
@@ -257,6 +258,7 @@ final class QrCode {
 $qr = QrCode::encode('https://example.com/', 0, QR_ECLEVEL_M);
 if ($qr !== false) {
     $svg = $qr->toSvg(4, 2, '#000', null);
-    $qr->save('qrcode.png', 4, 2);
+    $png = $qr->toPng(4, 2, '#111827', null);
+    $qr->save('qrcode.png', 4, 2, '#111827', '#ffffff');
 }
 ```

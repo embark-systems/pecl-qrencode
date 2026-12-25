@@ -22,17 +22,32 @@ var_dump(str_contains($svg, '<path fill="#000" d="M'));
 $res = qr_encode('test');
 var_dump($svg === qr_svg($res, 3, 4, '#000', null));
 
-// Save to file and stream to output
+// Save to file and compare with toPng()
 $file = __DIR__ . '/qr_code_class_test.png';
 var_dump($qr->save($file, 3, 4));
 var_dump(getimagesize($file)[0]);
 
+$png = $qr->toPng(3, 4);
+var_dump(is_string($png));
+var_dump(str_starts_with($png, "\x89PNG\r\n\x1a\n"));
+var_dump($png === file_get_contents($file));
+
+// Custom PNG palette colors and transparent background
+$colorPng = $qr->toPng(3, 4, '#112233', null);
+var_dump(is_string($colorPng));
+var_dump(str_starts_with($colorPng, "\x89PNG\r\n\x1a\n"));
+var_dump($colorPng !== $png);
+var_dump(qr_save($res, $file, 3, 4, '#112233', '#ffeeaa'));
+var_dump(strlen(file_get_contents($file)) > 0);
+var_dump($qr->toPng(3, 4, 'not-a-color'));
+var_dump($qr->toPng(3, 4, '#000', 'not-a-color'));
+
+// Stream to output
 ob_start();
 $ok = $qr->save(null, 3, 4);
-$png = ob_get_clean();
+$streamed = ob_get_clean();
 var_dump($ok);
-var_dump(strlen($png) > 0);
-var_dump(str_starts_with($png, "\x89PNG\r\n\x1a\n"));
+var_dump($streamed === $png);
 
 // Invalid encode
 var_dump(QrCode::encode(''));
@@ -63,6 +78,19 @@ bool(true)
 bool(true)
 int(87)
 bool(true)
+bool(true)
+bool(true)
+bool(true)
+bool(true)
+bool(true)
+bool(true)
+bool(true)
+
+Warning: QrCode::toPng(): foreground color must be a hex color (e.g. #000 or #000000) in %s on line %d
+bool(false)
+
+Warning: QrCode::toPng(): background color must be a hex color or null in %s on line %d
+bool(false)
 bool(true)
 bool(true)
 bool(false)
