@@ -21,21 +21,6 @@
 extern zend_module_entry qrencode_module_entry;
 #define phpext_qrencode_ptr &qrencode_module_entry
 
-#if PHP_VERSION_ID >= 80000
-#ifndef TSRMLS_C
-#define TSRMLS_C
-#endif
-#ifndef TSRMLS_CC
-#define TSRMLS_CC
-#endif
-#ifndef TSRMLS_D
-#define TSRMLS_D
-#endif
-#ifndef TSRMLS_DC
-#define TSRMLS_DC
-#endif
-#endif
-
 #ifdef PHP_WIN32
 #define PHP_QRENCODE_API __declspec(dllexport)
 #else
@@ -53,6 +38,7 @@ PHP_MSHUTDOWN_FUNCTION(qrencode);
 PHP_MINFO_FUNCTION(qrencode);
 PHP_FUNCTION(qr_encode);
 PHP_FUNCTION(qr_save);
+PHP_FUNCTION(qr_svg);
 
 #ifdef ZTS
 #define QRENCODE_G(v) TSRMG(qrencode_globals_id, zend_qrencode_globals *, v)

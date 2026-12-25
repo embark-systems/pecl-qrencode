@@ -7,6 +7,7 @@ This reference describes extension version 0.13. The extension wraps
 
 - [`qr_encode()`](#qr_encode) encodes a string as a QR code.
 - [`qr_save()`](#qr_save) writes a QR code as a PNG image.
+- [`qr_svg()`](#qr_svg) returns a QR code as an SVG string.
 
 ## Quick start
 
@@ -38,10 +39,10 @@ qr_encode(
 
 | Parameter | Description |
 |---|---|
-| `$text` | The text to encode. It must not be empty, and encoding stops at the first NUL byte. |
+| `$text` | The text to encode. It must not be empty. `QR_MODE_8`, `QR_MODE_NUM`, and `QR_MODE_AN` are binary-safe; `QR_MODE_KANJI` stops at the first NUL byte. |
 | `$version` | The minimum QR version, from `1` to `40`. `0` also selects the smallest version that fits. The library uses a larger version automatically when the data does not fit. |
 | `$level` | The error correction level. See [Error correction levels](#error-correction-levels). |
-| `$mode` | The encoding mode. Only `QR_MODE_8` and `QR_MODE_KANJI` work. See [Encoding modes](#encoding-modes). |
+| `$mode` | The encoding mode: `QR_MODE_NUM`, `QR_MODE_AN`, `QR_MODE_8`, or `QR_MODE_KANJI`. See [Encoding modes](#encoding-modes). |
 | `$casesenstitive` | Used only with `QR_MODE_KANJI`. `1` keeps the letter case, and `0` converts lowercase letters to uppercase. `QR_MODE_8` ignores this parameter. |
 
 > [!NOTE]
@@ -55,16 +56,16 @@ a warning or error message when encoding fails, for example because:
 
 - `$text` is empty or too long
 - `$version` or `$level` is out of range
-- `$mode` is not `QR_MODE_8` or `QR_MODE_KANJI`
+- `$mode` is `QR_MODE_NUL` or invalid, or the input contains characters not allowed by the mode
 
 ### Encoding modes
 
 | Constant | Value | Behavior |
 |---|---|---|
-| `QR_MODE_8` | `2` | Default. Encodes the bytes as they are. Use this mode for UTF-8 text. |
+| `QR_MODE_8` | `2` | Default. Binary-safe byte encoding. Use this mode for UTF-8 text or arbitrary bytes. |
 | `QR_MODE_KANJI` | `3` | Treats the text as Shift-JIS and encodes Kanji in Kanji mode. |
-| `QR_MODE_NUM` | `0` | Not supported by `qr_encode()`; returns `false`. |
-| `QR_MODE_AN` | `1` | Not supported by `qr_encode()`; returns `false`. |
+| `QR_MODE_NUM` | `0` | Encodes decimal digits (`0`-`9`) only. |
+| `QR_MODE_AN` | `1` | Encodes alphanumeric characters (`0`-`9`, `A`-`Z`, space, `$%*+-./:`) only. |
 | `QR_MODE_NUL` | `-1` | Not supported by `qr_encode()`; returns `false`. |
 
 ### Error correction levels
@@ -201,3 +202,35 @@ raises `E_WARNING`:
 - Paths outside `open_basedir` are rejected.
 
 Do not build the path from untrusted input.
+
+## qr_svg
+
+Renders a QR code resource as an SVG string.
+
+```text
+qr_svg(resource $qrencode, int $size = 3, int $margin = 4): string|false
+```
+
+### Parameters
+
+| Parameter | Default | Description |
+|---|---|---|
+| `$qrencode` | | The resource returned by `qr_encode()`. |
+| `$size` | `3` | The width and height of each module (QR dot) in pixels. Must be at least `1`. |
+| `$margin` | `4` | The width of the quiet zone in modules. Must be at least `0`. |
+
+### Return value
+
+Returns an SVG markup string on success, or `false` with `E_WARNING` when
+`$size`, `$margin`, or the resulting width is invalid.
+
+### Example
+
+```php
+<?php
+$qr = qr_encode('https://example.com/');
+if ($qr !== false) {
+    header('Content-Type: image/svg+xml');
+    echo qr_svg($qr, 4, 2);
+}
+```

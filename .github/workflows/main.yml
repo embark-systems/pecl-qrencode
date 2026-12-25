@@ -22,11 +22,12 @@ jobs:
       fail-fast: false
       matrix:
         php: [ '8.1', '8.2', '8.3', '8.4', '8.5', '8.6' ]
+        ts: [ 'nts', 'zts' ]
         name:
           - linux
         include:
           # Linux
-          - { name: linux, ts: 'nts', compiler: 'gcc',   os: ubuntu-24.04 }
+          - { name: linux, compiler: 'gcc', os: ubuntu-24.04 }
           # Pre-release PHP: remove once 8.6 is generally available.
           - { php: '8.6', experimental: true }
     steps:

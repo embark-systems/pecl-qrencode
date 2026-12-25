@@ -7,6 +7,7 @@
 
 - [`qr_encode()`](#qr_encode)：將字串編碼為 QR code。
 - [`qr_save()`](#qr_save)：將 QR code 輸出為 PNG 圖片。
+- [`qr_svg()`](#qr_svg)：將 QR code 轉為 SVG 字串。
 
 ## 快速開始
 
@@ -38,10 +39,10 @@ qr_encode(
 
 | 參數 | 說明 |
 |---|---|
-| `$text` | 要編碼的文字。不可為空字串，且編碼會在第一個 NUL byte 停止。 |
+| `$text` | 要編碼的內容。不可為空字串。`QR_MODE_8`、`QR_MODE_NUM` 與 `QR_MODE_AN` 為 binary-safe；`QR_MODE_KANJI` 會在第一個 NUL byte 停止。 |
 | `$version` | 最小 QR 版本，範圍為 `1` 到 `40`。`0` 同樣會選用放得下資料的最小版本。資料放不下時，函式庫會自動改用較大的版本。 |
 | `$level` | 錯誤修正等級，請參閱[錯誤修正等級](#錯誤修正等級)。 |
-| `$mode` | 編碼模式，只有 `QR_MODE_8` 和 `QR_MODE_KANJI` 可用，請參閱[編碼模式](#編碼模式)。 |
+| `$mode` | 編碼模式：`QR_MODE_NUM`、`QR_MODE_AN`、`QR_MODE_8` 或 `QR_MODE_KANJI`，請參閱[編碼模式](#編碼模式)。 |
 | `$casesenstitive` | 只在 `QR_MODE_KANJI` 下使用。`1` 保留大小寫，`0` 會將小寫字母轉成大寫。`QR_MODE_8` 會忽略這個參數。 |
 
 > [!NOTE]
@@ -54,16 +55,16 @@ qr_encode(
 
 - `$text` 是空字串或太長
 - `$version` 或 `$level` 超出範圍
-- `$mode` 不是 `QR_MODE_8` 或 `QR_MODE_KANJI`
+- `$mode` 為 `QR_MODE_NUL` 或無效值，或內容包含該模式不允許的字元
 
 ### 編碼模式
 
 | 常數 | 值 | 行為 |
 |---|---|---|
-| `QR_MODE_8` | `2` | 預設值。依原始 byte 編碼，UTF-8 文字請使用這個模式。 |
+| `QR_MODE_8` | `2` | 預設值。Binary-safe 原始 byte 編碼，UTF-8 文字或任意二進位資料請使用這個模式。 |
 | `QR_MODE_KANJI` | `3` | 將文字視為 Shift-JIS，並以 Kanji 模式編碼漢字。 |
-| `QR_MODE_NUM` | `0` | `qr_encode()` 不支援，會回傳 `false`。 |
-| `QR_MODE_AN` | `1` | `qr_encode()` 不支援，會回傳 `false`。 |
+| `QR_MODE_NUM` | `0` | 只接受數字（`0`-`9`）。 |
+| `QR_MODE_AN` | `1` | 只接受英數大寫與指定符號（`0`-`9`、`A`-`Z`、空白、`$%*+-./:`）。 |
 | `QR_MODE_NUL` | `-1` | `qr_encode()` 不支援，會回傳 `false`。 |
 
 ### 錯誤修正等級
@@ -188,3 +189,34 @@ echo '<img src="data:image/png;base64,' . base64_encode($png) . '" alt="QR code"
 - 超出 `open_basedir` 的路徑會被拒絕。
 
 請勿用不受信任的輸入組成路徑。
+
+## qr_svg
+
+將 QR code resource 轉為 SVG 字串。
+
+```text
+qr_svg(resource $qrencode, int $size = 3, int $margin = 4): string|false
+```
+
+### 參數
+
+| 參數 | 預設值 | 說明 |
+|---|---|---|
+| `$qrencode` | | `qr_encode()` 回傳的 resource。 |
+| `$size` | `3` | 每個模組（QR 方塊）的寬高像素數，至少為 `1`。 |
+| `$margin` | `4` | 四周留白的模組寬度，至少為 `0`。 |
+
+### 回傳值
+
+成功回傳 SVG 字串；若 `$size`、`$margin` 或產生的寬度無效，會發出 `E_WARNING` 並回傳 `false`。
+
+### 範例
+
+```php
+<?php
+$qr = qr_encode('https://example.com/');
+if ($qr !== false) {
+    header('Content-Type: image/svg+xml');
+    echo qr_svg($qr, 4, 2);
+}
+```

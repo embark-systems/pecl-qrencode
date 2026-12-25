@@ -7,3 +7,6 @@ function qr_encode(string $text, ?int $version = 1, ?int $level = QR_ECLEVEL_L, 
 
 /** @param resource $qrencode */
 function qr_save($qrencode, ?string $filename = null, ?int $size = 3, ?int $margin = 4): bool {}
+
+/** @param resource $qrencode */
+function qr_svg($qrencode, int $size = 3, int $margin = 4): string|false {}

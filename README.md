@@ -63,6 +63,7 @@ qr_save(resource $qrencode): bool
 qr_save(resource $qrencode, string $filename): bool
 qr_save(resource $qrencode, int $size, int $margin): bool
 qr_save(resource $qrencode, string $filename, int $size, int $margin): bool
+qr_svg(resource $qrencode, int $size = 3, int $margin = 4): string|false
 ```
 
 See the [function reference](docs/functions.md) for parameters, constants,

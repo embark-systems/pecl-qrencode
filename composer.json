@@ -1,0 +1,19 @@
+{
+    "name": "embark-systems/qrencode",
+    "type": "php-ext",
+    "description": "PHP extension for generating QR codes as PNG and SVG images using libqrencode",
+    "license": "BSD-3-Clause",
+    "require": {
+        "php": "^8.1"
+    },
+    "php-ext": {
+        "extension-name": "qrencode",
+        "configure-options": [
+            {
+                "name": "with-qrencode",
+                "needs-value": true,
+                "description": "Path to libqrencode prefix"
+            }
+        ]
+    }
+}

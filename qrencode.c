@@ -23,8 +23,9 @@
 #include "php_ini.h"
 #include "ext/standard/info.h"
 #include "php_qrencode.h"
-#include "php_open_temporary_file.h"
+#include "zend_smart_str.h"
 #include "qrencode_arginfo.h"
+#include <limits.h>
 #include <qrencode.h>
 #define PNG_SKIP_SETJMP_CHECK 1
 #include <png.h>
@@ -34,7 +35,6 @@
     if (!(rsrc = (rsrc_type)zend_fetch_resource(Z_RES_P(*passed_id), resource_type_name, resource_type))) {\
         RETURN_FALSE;\
     }
-typedef size_t zend_size_t;
 
 /* The largest image width and height that libpng accepts by default. */
 #define QR_MAX_IMAGE_WIDTH 1000000
@@ -47,14 +47,18 @@ typedef struct {
 
 static void qr_dtor(zend_resource *rsrc);
 
+static void qr_png_write_cb(png_structp png_ptr, png_bytep data, png_size_t length) {
+    if (php_write(data, length) != length) {
+        png_error(png_ptr, "Failed to write PNG output");
+    }
+}
+
+static void qr_png_flush_cb(png_structp png_ptr) {
+    (void)png_ptr;
+}
+
 zend_module_entry qrencode_module_entry = {
-#if ZEND_MODULE_API_NO >= 20050922
-    STANDARD_MODULE_HEADER_EX,
-    NULL,
-    NULL,
-#else
     STANDARD_MODULE_HEADER,
-#endif
     "qrencode",
     ext_functions,
     PHP_MINIT(qrencode),
@@ -102,6 +106,9 @@ PHP_MSHUTDOWN_FUNCTION(qrencode) {
 PHP_MINFO_FUNCTION(qrencode) {
     php_info_print_table_start();
     php_info_print_table_header(2, "qrencode support", "enabled");
+    php_info_print_table_row(2, "extension version", PHP_QRENCODE_VERSION);
+    php_info_print_table_row(2, "libqrencode version", QRcode_APIVersionString());
+    php_info_print_table_row(2, "libpng version", PNG_LIBPNG_VER_STRING);
     php_info_print_table_end();
 }
 
@@ -112,25 +119,44 @@ PHP_MINFO_FUNCTION(qrencode) {
  * @param version qrcode version
  * @param level level
  * @param mode mode, could be QR_MODE_NUM, QR_MODE_AN, QR_MODE_8, QR_MODE_KANJI.
- * @param casesensitive casesentive, if you want the 8 bit mode, must set this on.
+ * @param casesensitive casesentive, used with QR_MODE_KANJI.
  * @return 
  */
 PHP_FUNCTION(qr_encode) {
     php_qrcode *qr = NULL;
     zend_long version = 1, level = QR_ECLEVEL_L, mode = QR_MODE_8, casesensitive = 1;
     char *text;
-    zend_size_t text_len;
+    size_t text_len;
 
-    if (zend_parse_parameters(ZEND_NUM_ARGS() TSRMLS_CC, "s|llll",
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "s|llll",
                 &text, &text_len, &version, &level, &mode,
                 &casesensitive) == FAILURE)
         RETURN_FALSE;
 
+    if (text_len == 0 || text_len > INT_MAX
+            || version < 0 || version > QRSPEC_VERSION_MAX
+            || level < QR_ECLEVEL_L || level > QR_ECLEVEL_H) {
+        RETURN_FALSE;
+    }
+
     qr = (php_qrcode *) emalloc(sizeof(php_qrcode));
-    if (mode == QR_MODE_8)
-        qr->c = QRcode_encodeString8bit(text, version, level);
-    else
-        qr->c = QRcode_encodeString(text, version, level, mode, casesensitive);
+    qr->c = NULL;
+    if (mode == QR_MODE_8) {
+        qr->c = QRcode_encodeData((int)text_len, (const unsigned char *)text,
+                (int)version, (QRecLevel)level);
+    } else if (mode == QR_MODE_NUM || mode == QR_MODE_AN) {
+        QRinput *input = QRinput_new2((int)version, (QRecLevel)level);
+        if (input != NULL) {
+            if (QRinput_append(input, (QRencodeMode)mode, (int)text_len,
+                        (const unsigned char *)text) == 0) {
+                qr->c = QRcode_encodeInput(input);
+            }
+            QRinput_free(input);
+        }
+    } else if (mode == QR_MODE_KANJI) {
+        qr->c = QRcode_encodeString(text, (int)version, (QRecLevel)level,
+                (QRencodeMode)mode, casesensitive != 0);
+    }
 
     if (qr->c == NULL) {
         efree(qr);
@@ -160,14 +186,11 @@ PHP_FUNCTION(qr_save) {
     png_infop info_ptr = NULL;
     unsigned char *row = NULL, *p, *q;
     int x, y, xx, yy, bit;
-    int realwidth, temp_file = 0;
-    char buf[4096];
-    size_t b;
-    zend_string *path = NULL;
+    int realwidth;
 
     argc = ZEND_NUM_ARGS();
 
-    if (zend_parse_parameters(argc TSRMLS_CC, "r|zzz",
+    if (zend_parse_parameters(argc, "r|zzz",
                 &link, &arg2, &arg3, &arg4) == FAILURE)
         RETURN_FALSE;
 
@@ -183,17 +206,17 @@ PHP_FUNCTION(qr_save) {
             case 4:
                 // qr_save(resource $link, string $fn, int $size, int $margin);
                 if (Z_TYPE_P(arg2) != IS_STRING) {
-                    php_error_docref(NULL TSRMLS_CC, E_WARNING,
+                    php_error_docref(NULL, E_WARNING,
                             "should use type string as argument 2");
                     RETURN_FALSE;
                 }
                 if (Z_TYPE_P(arg3) != IS_LONG || Z_TYPE_P(arg4) != IS_LONG) {
-                    php_error_docref(NULL TSRMLS_CC, E_WARNING,
+                    php_error_docref(NULL, E_WARNING,
                             "should use type long as arguments 3 and 4 when pass 4 arguments");
                     RETURN_FALSE;
                 }
                 if (Z_STRLEN_P(arg2) != strlen(Z_STRVAL_P(arg2))) {
-                    php_error_docref(NULL TSRMLS_CC, E_WARNING,
+                    php_error_docref(NULL, E_WARNING,
                             "filename must not contain null bytes");
                     RETURN_FALSE;
                 }
@@ -205,12 +228,12 @@ PHP_FUNCTION(qr_save) {
             case 3:
                 // qr_save(resource $link, int $size, int $margin);
                 if (Z_TYPE_P(arg2) != IS_LONG) {
-                    php_error_docref(NULL TSRMLS_CC, E_WARNING,
+                    php_error_docref(NULL, E_WARNING,
                             "should use type long as argument 2 when pass 3 arguments");
                     RETURN_FALSE;
                 }
                 if (Z_TYPE_P(arg3) != IS_LONG) {
-                    php_error_docref(NULL TSRMLS_CC, E_WARNING,
+                    php_error_docref(NULL, E_WARNING,
                             "should use type long as argument 3 when pass 3 arguments");
                     RETURN_FALSE;
                 }
@@ -221,12 +244,12 @@ PHP_FUNCTION(qr_save) {
             case 2:
                 // qr_save(resource $link, string $fn);
                 if (Z_TYPE_P(arg2) != IS_STRING) {
-                    php_error_docref(NULL TSRMLS_CC, E_WARNING,
+                    php_error_docref(NULL, E_WARNING,
                             "should use type string as argument 2");
                     RETURN_FALSE;
                 }
                 if (Z_STRLEN_P(arg2) != strlen(Z_STRVAL_P(arg2))) {
-                    php_error_docref(NULL TSRMLS_CC, E_WARNING,
+                    php_error_docref(NULL, E_WARNING,
                             "filename must not contain null bytes");
                     RETURN_FALSE;
                 }
@@ -243,13 +266,13 @@ PHP_FUNCTION(qr_save) {
         }
 
         if (size < 1) {
-            php_error_docref(NULL TSRMLS_CC, E_WARNING,
+            php_error_docref(NULL, E_WARNING,
                     "size must be greater than 0");
             RETURN_FALSE;
         }
 
         if (margin < 0) {
-            php_error_docref(NULL TSRMLS_CC, E_WARNING,
+            php_error_docref(NULL, E_WARNING,
                     "margin must not be negative");
             RETURN_FALSE;
         }
@@ -257,7 +280,7 @@ PHP_FUNCTION(qr_save) {
         // The order of these checks keeps the arithmetic from overflowing.
         if (size > QR_MAX_IMAGE_WIDTH || margin > QR_MAX_IMAGE_WIDTH
                 || qr->c->width + margin * 2 > QR_MAX_IMAGE_WIDTH / size) {
-            php_error_docref(NULL TSRMLS_CC, E_WARNING,
+            php_error_docref(NULL, E_WARNING,
                     "image width must not exceed %d pixels", QR_MAX_IMAGE_WIDTH);
             RETURN_FALSE;
         }
@@ -268,18 +291,10 @@ PHP_FUNCTION(qr_save) {
             }
             fp = VCWD_FOPEN(filename, "wb");
             if (!fp) {
-                php_error_docref(NULL TSRMLS_CC, E_WARNING,
+                php_error_docref(NULL, E_WARNING,
                         "Unable to open '%s' for writing.", filename);
                 RETURN_FALSE;
             }
-        } else {
-            fp = php_open_temporary_file(NULL, NULL, &path);
-            if (!fp) {
-                php_error_docref(NULL TSRMLS_CC, E_WARNING,
-                        "Unable to open temporary file for writing.");
-                RETURN_FALSE;
-            }
-            temp_file = 1;
         }
 
         realwidth = (qr->c->width + margin * 2) * size;
@@ -288,25 +303,29 @@ PHP_FUNCTION(qr_save) {
         png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING,
                 NULL, NULL, NULL);
         if (png_ptr == NULL) {
-            php_error_docref(NULL TSRMLS_CC, E_WARNING,
+            php_error_docref(NULL, E_WARNING,
                     "Failed to initialize PNG writer.");
             goto cleanup;
         }
 
         info_ptr = png_create_info_struct(png_ptr);
         if (info_ptr == NULL) {
-            php_error_docref(NULL TSRMLS_CC, E_WARNING,
+            php_error_docref(NULL, E_WARNING,
                     "Failed to initialize PNG writer.");
             goto cleanup;
         }
 
         if (setjmp(png_jmpbuf(png_ptr))) {
-            php_error_docref(NULL TSRMLS_CC, E_WARNING,
+            php_error_docref(NULL, E_WARNING,
                     "Failed to write PNG image.");
             goto cleanup;
         }
 
-        png_init_io(png_ptr, fp);
+        if (fp) {
+            png_init_io(png_ptr, fp);
+        } else {
+            png_set_write_fn(png_ptr, NULL, qr_png_write_cb, qr_png_flush_cb);
+        }
 
         png_set_IHDR(png_ptr, info_ptr, realwidth, realwidth, 1,
                 PNG_COLOR_TYPE_GRAY, PNG_INTERLACE_NONE,
@@ -349,31 +368,12 @@ PHP_FUNCTION(qr_save) {
         efree(row);
         row = NULL;
 
-        if (temp_file) {
-            if (fflush(fp) != 0 || fseek(fp, 0, SEEK_SET) != 0) {
-                php_error_docref(NULL TSRMLS_CC, E_WARNING,
-                        "Failed to write PNG image.");
-                goto cleanup;
-            }
-            while ((b = fread(buf, 1, sizeof(buf), fp)) > 0)
-                php_write(buf, b TSRMLS_CC);
-
-            if (ferror(fp)) {
-                php_error_docref(NULL TSRMLS_CC, E_WARNING,
-                        "Failed to read temporary PNG image.");
-                goto cleanup;
-            }
-
-            fclose(fp);
-            fp = NULL;
-            VCWD_UNLINK(ZSTR_VAL(path));
-            zend_string_release(path);
-        } else {
+        if (fp) {
             int flush_err = fflush(fp);
             int close_err = fclose(fp);
             fp = NULL;
             if (flush_err != 0 || close_err != 0) {
-                php_error_docref(NULL TSRMLS_CC, E_WARNING,
+                php_error_docref(NULL, E_WARNING,
                         "Failed to write PNG image.");
                 RETURN_FALSE;
             }
@@ -391,14 +391,95 @@ cleanup:
         if (fp) {
             fclose(fp);
         }
-        if (temp_file && path) {
-            VCWD_UNLINK(ZSTR_VAL(path));
-            zend_string_release(path);
-        }
         RETURN_FALSE;
     }
 
     RETURN_FALSE;
+}
+/* }}} */
+
+/* {{{ string|false qr_svg (resource link, [int size, int margin]); */
+/**
+ * @brief render a QR code resource as an SVG string.
+ * @param link qrcode resource link.
+ * @param size module size in pixels.
+ * @param margin quiet zone width in modules.
+ * @return SVG string or false on invalid arguments.
+ */
+PHP_FUNCTION(qr_svg) {
+    zval *link = NULL;
+    zend_long size = 3, margin = 4;
+    php_qrcode *qr = NULL;
+    zend_long width, realwidth, x, y;
+    unsigned char *p;
+    smart_str svg = {0};
+
+    if (zend_parse_parameters(ZEND_NUM_ARGS(), "r|ll",
+                &link, &size, &margin) == FAILURE) {
+        RETURN_FALSE;
+    }
+
+    QR_ZEND_FETCH_RESOURCE(qr, php_qrcode *, &link,
+            "qr handle", le_qr);
+
+    if (size < 1) {
+        php_error_docref(NULL, E_WARNING,
+                "size must be greater than 0");
+        RETURN_FALSE;
+    }
+
+    if (margin < 0) {
+        php_error_docref(NULL, E_WARNING,
+                "margin must not be negative");
+        RETURN_FALSE;
+    }
+
+    width = qr->c->width;
+    if (size > QR_MAX_IMAGE_WIDTH || margin > QR_MAX_IMAGE_WIDTH
+            || width + margin * 2 > QR_MAX_IMAGE_WIDTH / size) {
+        php_error_docref(NULL, E_WARNING,
+                "image width must not exceed %d pixels", QR_MAX_IMAGE_WIDTH);
+        RETURN_FALSE;
+    }
+
+    realwidth = (width + margin * 2) * size;
+
+    smart_str_appends(&svg, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"");
+    smart_str_append_long(&svg, realwidth);
+    smart_str_appends(&svg, "\" height=\"");
+    smart_str_append_long(&svg, realwidth);
+    smart_str_appends(&svg, "\" viewBox=\"0 0 ");
+    smart_str_append_long(&svg, realwidth);
+    smart_str_appendc(&svg, ' ');
+    smart_str_append_long(&svg, realwidth);
+    smart_str_appends(&svg, "\" shape-rendering=\"crispEdges\">");
+    smart_str_appends(&svg, "<rect width=\"100%\" height=\"100%\" fill=\"#fff\"/>");
+    smart_str_appends(&svg, "<path fill=\"#000\" d=\"");
+
+    p = qr->c->data;
+    for (y = 0; y < width; y++) {
+        for (x = 0; x < width; x++) {
+            if (*p & 1) {
+                smart_str_appendc(&svg, 'M');
+                smart_str_append_long(&svg, (x + margin) * size);
+                smart_str_appendc(&svg, ' ');
+                smart_str_append_long(&svg, (y + margin) * size);
+                smart_str_appendc(&svg, 'h');
+                smart_str_append_long(&svg, size);
+                smart_str_appendc(&svg, 'v');
+                smart_str_append_long(&svg, size);
+                smart_str_appendc(&svg, 'H');
+                smart_str_append_long(&svg, (x + margin) * size);
+                smart_str_appendc(&svg, 'z');
+            }
+            p++;
+        }
+    }
+
+    smart_str_appends(&svg, "\"/></svg>");
+    smart_str_0(&svg);
+
+    RETURN_STR(svg.s);
 }
 /* }}} */
 
