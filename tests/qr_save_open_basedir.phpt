@@ -26,6 +26,8 @@ var_dump(file_exists($allowed));
 --EXPECTF--
 Warning: qr_save(): open_basedir restriction in effect. File(%s/qr_open_basedir_outside.png) is not within the allowed path(s): (%s/qr_open_basedir_test) in %s on line %d
 bool(false)
+
+Warning: file_exists(): open_basedir restriction in effect. File(%s/qr_open_basedir_outside.png) is not within the allowed path(s): (%s/qr_open_basedir_test) in %s on line %d
 bool(false)
 bool(true)
 bool(true)
