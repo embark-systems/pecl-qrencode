@@ -99,17 +99,18 @@ qr_encode(string $text, int $version = 1, int $level = QR_ECLEVEL_L, int $mode =
 qr_save(resource $qrencode): bool
 qr_save(resource $qrencode, string $filename): bool
 qr_save(resource $qrencode, int $size, int $margin): bool
-qr_save(resource $qrencode, string $filename, int $size, int $margin, string $fg = '#000', ?string $bg = '#fff'): bool
-qr_svg(resource $qrencode, int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false
+qr_save(resource $qrencode, string $filename, int $size, int $margin, string $fg = '#000', ?string $bg = '#fff', ?int $dpi = null): bool
+qr_svg(resource $qrencode, int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff', string $style = 'square', ?string $title = null): string|false
 
 QrCode::encode(string $text, int $version = 1, int $level = QR_ECLEVEL_L, int $mode = QR_MODE_8, bool $caseSensitive = true): QrCode|false
+QrCode::encodeMicro(string $text, int $version = 0, int $level = QR_ECLEVEL_L, int $mode = QR_MODE_8, bool $caseSensitive = true): QrCode|false
 QrCode::getWidth(): int
 QrCode::getVersion(): int
 QrCode::getMatrix(): array
 QrCode::toAscii(int $margin = 1, bool $invert = false): string|false
-QrCode::toSvg(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false
-QrCode::toPng(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false
-QrCode::save(?string $filename = null, int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): bool
+QrCode::toSvg(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff', string $style = 'square', ?string $title = null): string|false
+QrCode::toPng(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff', ?int $dpi = null): string|false
+QrCode::save(?string $filename = null, int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff', ?int $dpi = null): bool
 ```
 
 See the [function reference](docs/functions.md) for parameters, constants,

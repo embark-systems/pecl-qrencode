@@ -214,7 +214,9 @@ qr_svg(
     int $size = 3,
     int $margin = 4,
     string $fg = '#000',
-    ?string $bg = '#fff'
+    ?string $bg = '#fff',
+    string $style = 'square',
+    ?string $title = null
 ): string|false
 ```
 
@@ -227,6 +229,8 @@ qr_svg(
 | `$margin` | `4` | The width of the quiet zone in modules. Must be at least `0`. |
 | `$fg` | `'#000'` | Foreground color as a hex color (`#RGB`, `#RGBA`, `#RRGGBB`, or `#RRGGBBAA`). |
 | `$bg` | `'#fff'` | Background color as a hex color, or `null` for a transparent background. |
+| `$style` | `'square'` | Module style: `'square'`, `'dots'`, or `'rounded'`. |
+| `$title` | `null` | Accessible `<title>` text (XML-escaped) with `role="img"`. |
 
 ### Return value
 
@@ -258,13 +262,21 @@ final class QrCode {
         bool $caseSensitive = true
     ): QrCode|false;
 
+    public static function encodeMicro(
+        string $text,
+        int $version = 0,
+        int $level = QR_ECLEVEL_L,
+        int $mode = QR_MODE_8,
+        bool $caseSensitive = true
+    ): QrCode|false;
+
     public function getWidth(): int;
     public function getVersion(): int;
     public function getMatrix(): array;
     public function toAscii(int $margin = 1, bool $invert = false): string|false;
-    public function toSvg(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false;
-    public function toPng(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false;
-    public function save(?string $filename = null, int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): bool;
+    public function toSvg(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff', string $style = 'square', ?string $title = null): string|false;
+    public function toPng(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff', ?int $dpi = null): string|false;
+    public function save(?string $filename = null, int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff', ?int $dpi = null): bool;
 }
 ```
 

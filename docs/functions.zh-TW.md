@@ -200,7 +200,9 @@ qr_svg(
     int $size = 3,
     int $margin = 4,
     string $fg = '#000',
-    ?string $bg = '#fff'
+    ?string $bg = '#fff',
+    string $style = 'square',
+    ?string $title = null
 ): string|false
 ```
 
@@ -213,6 +215,8 @@ qr_svg(
 | `$margin` | `4` | 四周留白的模組寬度，至少為 `0`。 |
 | `$fg` | `'#000'` | 前景色（十六進位色碼：`#RGB`、`#RGBA`、`#RRGGBB` 或 `#RRGGBBAA`）。 |
 | `$bg` | `'#fff'` | 背景色（十六進位色碼），傳入 `null` 為透明背景。 |
+| `$style` | `'square'` | 模組樣式：`'square'`、`'dots'` 或 `'rounded'`。 |
+| `$title` | `null` | 無障礙 `<title>` 文字（會做 XML 跳脫）並加上 `role="img"`。 |
 
 ### 回傳值
 
@@ -243,13 +247,21 @@ final class QrCode {
         bool $caseSensitive = true
     ): QrCode|false;
 
+    public static function encodeMicro(
+        string $text,
+        int $version = 0,
+        int $level = QR_ECLEVEL_L,
+        int $mode = QR_MODE_8,
+        bool $caseSensitive = true
+    ): QrCode|false;
+
     public function getWidth(): int;
     public function getVersion(): int;
     public function getMatrix(): array;
     public function toAscii(int $margin = 1, bool $invert = false): string|false;
-    public function toSvg(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false;
-    public function toPng(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false;
-    public function save(?string $filename = null, int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): bool;
+    public function toSvg(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff', string $style = 'square', ?string $title = null): string|false;
+    public function toPng(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff', ?int $dpi = null): string|false;
+    public function save(?string $filename = null, int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff', ?int $dpi = null): bool;
 }
 ```
 

@@ -46,6 +46,12 @@ var_dump(strlen(file_get_contents($file)) > 0);
 var_dump($qr->toPng(3, 4, 'not-a-color'));
 var_dump($qr->toPng(3, 4, '#000', 'not-a-color'));
 
+// PNG DPI (pHYs chunk)
+$dpiPng = $qr->toPng(3, 4, '#000', '#fff', 300);
+var_dump(is_string($dpiPng));
+var_dump(str_contains($dpiPng, 'pHYs'));
+var_dump($qr->toPng(3, 4, '#000', '#fff', 0));
+
 // Stream to output
 ob_start();
 $ok = $qr->save(null, 3, 4);
@@ -97,6 +103,11 @@ Warning: QrCode::toPng(): foreground color must be a hex color (e.g. #000 or #00
 bool(false)
 
 Warning: QrCode::toPng(): background color must be a hex color or null in %s on line %d
+bool(false)
+bool(true)
+bool(true)
+
+Warning: QrCode::toPng(): dpi must be between 1 and 100000 in %s on line %d
 bool(false)
 bool(true)
 bool(true)

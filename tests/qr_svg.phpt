@@ -36,14 +36,28 @@ $svg3 = qr_svg($q, 2, 1, '#112233', null);
 var_dump(!str_contains($svg3, '<rect'));
 var_dump(str_contains($svg3, '<path fill="#112233" d="M'));
 
-// Invalid dimensions and colors
+// Styles and accessible title (XML-escaped)
+$dots = qr_svg($q, 4, 1, '#000', '#fff', 'dots', 'Scan <me> & "enjoy"');
+var_dump(str_contains($dots, ' role="img"'));
+var_dump(str_contains($dots, '<title>Scan &lt;me&gt; &amp; &quot;enjoy&quot;</title>'));
+var_dump(str_contains($dots, '<circle cx="'));
+
+$rounded = qr_svg($q, 4, 1, '#000', '#fff', 'rounded');
+var_dump(str_contains($rounded, ' rx="1"/>'));
+
+// Invalid dimensions, colors, and style
 var_dump(qr_svg($q, 0));
 var_dump(qr_svg($q, 3, -1));
 var_dump(qr_svg($q, 1000001, 0));
 var_dump(qr_svg($q, 3, 4, 'red" onclick="alert(1)'));
 var_dump(qr_svg($q, 3, 4, '#000', 'invalid'));
+var_dump(qr_svg($q, 3, 4, '#000', '#fff', 'triangle'));
 ?>
 --EXPECTF--
+bool(true)
+bool(true)
+bool(true)
+bool(true)
 bool(true)
 bool(true)
 bool(true)
@@ -67,4 +81,7 @@ Warning: qr_svg(): foreground color must be a hex color (e.g. #000 or #000000) i
 bool(false)
 
 Warning: qr_svg(): background color must be a hex color or null in %s on line %d
+bool(false)
+
+Warning: qr_svg(): style must be 'square', 'dots', or 'rounded' in %s on line %d
 bool(false)
