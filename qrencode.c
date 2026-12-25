@@ -26,6 +26,7 @@
 #include "zend_smart_str.h"
 #include "qrencode_arginfo.h"
 #include <limits.h>
+#include <stddef.h>
 #include <qrencode.h>
 #define PNG_SKIP_SETJMP_CHECK 1
 #include <png.h>
@@ -53,7 +54,7 @@ typedef struct {
 } qr_object;
 
 static inline qr_object *qr_obj_from_obj(zend_object *obj) {
-    return (qr_object *)((char *)(obj) - XtOffsetOf(qr_object, std));
+    return (qr_object *)((char *)(obj) - offsetof(qr_object, std));
 }
 
 #define Z_QRCODE_P(zv) qr_obj_from_obj(Z_OBJ_P(zv))
@@ -493,7 +494,7 @@ PHP_MINIT_FUNCTION(qrencode) {
     qr_ce = register_class_QrCode();
     qr_ce->create_object = qr_create_object;
     memcpy(&qr_object_handlers, &std_object_handlers, sizeof(zend_object_handlers));
-    qr_object_handlers.offset = XtOffsetOf(qr_object, std);
+    qr_object_handlers.offset = offsetof(qr_object, std);
     qr_object_handlers.free_obj = qr_free_object;
     qr_object_handlers.clone_obj = NULL;
 
