@@ -66,6 +66,17 @@ To send a PNG image straight to a browser:
 
 ```php
 <?php
+$qr = QrCode::encode('https://example.com/');
+if ($qr !== false) {
+    header('Content-Type: image/png');
+    $qr->save(); // streams PNG directly to output
+}
+```
+
+Or with the procedural API:
+
+```php
+<?php
 $qr = qr_encode('test for qrcode');
 if ($qr !== false) {
     header('Content-Type: image/png');
@@ -155,6 +166,17 @@ if ($qr !== false) {
 ```
 
 直接將 PNG 圖片送到瀏覽器：
+
+```php
+<?php
+$qr = QrCode::encode('https://example.com/');
+if ($qr !== false) {
+    header('Content-Type: image/png');
+    $qr->save(); // 直接串流輸出 PNG
+}
+```
+
+或使用函式型 API：
 
 ```php
 <?php
