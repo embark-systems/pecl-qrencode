@@ -205,10 +205,17 @@ Do not build the path from untrusted input.
 
 ## qr_svg
 
-Renders a QR code resource as an SVG string.
+Renders a QR code resource as an SVG string. Consecutive dark modules on each
+row are merged to keep the markup compact.
 
 ```text
-qr_svg(resource $qrencode, int $size = 3, int $margin = 4): string|false
+qr_svg(
+    resource $qrencode,
+    int $size = 3,
+    int $margin = 4,
+    string $fg = '#000',
+    ?string $bg = '#fff'
+): string|false
 ```
 
 ### Parameters
@@ -218,11 +225,13 @@ qr_svg(resource $qrencode, int $size = 3, int $margin = 4): string|false
 | `$qrencode` | | The resource returned by `qr_encode()`. |
 | `$size` | `3` | The width and height of each module (QR dot) in pixels. Must be at least `1`. |
 | `$margin` | `4` | The width of the quiet zone in modules. Must be at least `0`. |
+| `$fg` | `'#000'` | Foreground color as a hex color (`#RGB`, `#RGBA`, `#RRGGBB`, or `#RRGGBBAA`). |
+| `$bg` | `'#fff'` | Background color as a hex color, or `null` for a transparent background. |
 
 ### Return value
 
 Returns an SVG markup string on success, or `false` with `E_WARNING` when
-`$size`, `$margin`, or the resulting width is invalid.
+`$size`, `$margin`, the resulting width, or a color is invalid.
 
 ### Example
 
@@ -231,6 +240,38 @@ Returns an SVG markup string on success, or `false` with `E_WARNING` when
 $qr = qr_encode('https://example.com/');
 if ($qr !== false) {
     header('Content-Type: image/svg+xml');
-    echo qr_svg($qr, 4, 2);
+    echo qr_svg($qr, 4, 2, '#111827', null);
+}
+```
+
+## QrCode
+
+An object-oriented API wrapping `libqrencode` for PHP 8.1+.
+
+```text
+final class QrCode {
+    public static function encode(
+        string $text,
+        int $version = 1,
+        int $level = QR_ECLEVEL_L,
+        int $mode = QR_MODE_8,
+        bool $caseSensitive = true
+    ): QrCode|false;
+
+    public function getWidth(): int;
+    public function getMatrix(): array;
+    public function toSvg(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false;
+    public function save(?string $filename = null, int $size = 3, int $margin = 4): bool;
+}
+```
+
+### Example
+
+```php
+<?php
+$qr = QrCode::encode('https://example.com/', 0, QR_ECLEVEL_M);
+if ($qr !== false) {
+    $svg = $qr->toSvg(4, 2, '#000', null);
+    $qr->save('qrcode.png', 4, 2);
 }
 ```

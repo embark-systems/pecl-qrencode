@@ -63,7 +63,13 @@ qr_save(resource $qrencode): bool
 qr_save(resource $qrencode, string $filename): bool
 qr_save(resource $qrencode, int $size, int $margin): bool
 qr_save(resource $qrencode, string $filename, int $size, int $margin): bool
-qr_svg(resource $qrencode, int $size = 3, int $margin = 4): string|false
+qr_svg(resource $qrencode, int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false
+
+QrCode::encode(string $text, int $version = 1, int $level = QR_ECLEVEL_L, int $mode = QR_MODE_8, bool $caseSensitive = true): QrCode|false
+QrCode::getWidth(): int
+QrCode::getMatrix(): array
+QrCode::toSvg(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false
+QrCode::save(?string $filename = null, int $size = 3, int $margin = 4): bool
 ```
 
 See the [function reference](docs/functions.md) for parameters, constants,

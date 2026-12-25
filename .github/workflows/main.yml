@@ -28,6 +28,8 @@ jobs:
         include:
           # Linux
           - { name: linux, compiler: 'gcc', os: ubuntu-24.04 }
+          # macOS (Homebrew)
+          - { php: '8.4', ts: 'nts', name: macos, compiler: 'clang', os: macos-latest }
           # Pre-release PHP: remove once 8.6 is generally available.
           - { php: '8.6', experimental: true }
     steps:
@@ -40,15 +42,27 @@ jobs:
           php-version: ${{ matrix.php }}
         env:
           phpts: ${{ matrix.ts }}
-      - name: Install dependencies
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libqrencode-dev libpng-dev
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install qrencode libpng
       - name: phpize
         run: phpize
-      - name: Configure
+      - name: Configure (Linux)
+        if: runner.os == 'Linux'
         run: |
           ./configure
+        env:
+          CC: ${{ matrix.compiler }}
+      - name: Configure (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          ./configure --with-qrencode="$(brew --prefix)"
         env:
           CC: ${{ matrix.compiler }}
       - name: Compile

@@ -9,4 +9,25 @@ function qr_encode(string $text, ?int $version = 1, ?int $level = QR_ECLEVEL_L, 
 function qr_save($qrencode, ?string $filename = null, ?int $size = 3, ?int $margin = 4): bool {}
 
 /** @param resource $qrencode */
-function qr_svg($qrencode, int $size = 3, int $margin = 4): string|false {}
+function qr_svg($qrencode, int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false {}
+
+final class QrCode
+{
+    private function __construct() {}
+
+    public static function encode(
+        string $text,
+        int $version = 1,
+        int $level = QR_ECLEVEL_L,
+        int $mode = QR_MODE_8,
+        bool $caseSensitive = true
+    ): QrCode|false {}
+
+    public function getWidth(): int {}
+
+    public function getMatrix(): array {}
+
+    public function toSvg(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false {}
+
+    public function save(?string $filename = null, int $size = 3, int $margin = 4): bool {}
+}

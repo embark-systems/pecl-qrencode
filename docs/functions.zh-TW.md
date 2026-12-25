@@ -192,10 +192,16 @@ echo '<img src="data:image/png;base64,' . base64_encode($png) . '" alt="QR code"
 
 ## qr_svg
 
-將 QR code resource 轉為 SVG 字串。
+將 QR code resource 轉為 SVG 字串。同一列連續的黑色模組會自動合併以縮小輸出體積。
 
 ```text
-qr_svg(resource $qrencode, int $size = 3, int $margin = 4): string|false
+qr_svg(
+    resource $qrencode,
+    int $size = 3,
+    int $margin = 4,
+    string $fg = '#000',
+    ?string $bg = '#fff'
+): string|false
 ```
 
 ### 參數
@@ -205,10 +211,12 @@ qr_svg(resource $qrencode, int $size = 3, int $margin = 4): string|false
 | `$qrencode` | | `qr_encode()` 回傳的 resource。 |
 | `$size` | `3` | 每個模組（QR 方塊）的寬高像素數，至少為 `1`。 |
 | `$margin` | `4` | 四周留白的模組寬度，至少為 `0`。 |
+| `$fg` | `'#000'` | 前景色（十六進位色碼：`#RGB`、`#RGBA`、`#RRGGBB` 或 `#RRGGBBAA`）。 |
+| `$bg` | `'#fff'` | 背景色（十六進位色碼），傳入 `null` 為透明背景。 |
 
 ### 回傳值
 
-成功回傳 SVG 字串；若 `$size`、`$margin` 或產生的寬度無效，會發出 `E_WARNING` 並回傳 `false`。
+成功回傳 SVG 字串；若 `$size`、`$margin`、產生的寬度或色碼無效，會發出 `E_WARNING` 並回傳 `false`。
 
 ### 範例
 
@@ -217,6 +225,38 @@ qr_svg(resource $qrencode, int $size = 3, int $margin = 4): string|false
 $qr = qr_encode('https://example.com/');
 if ($qr !== false) {
     header('Content-Type: image/svg+xml');
-    echo qr_svg($qr, 4, 2);
+    echo qr_svg($qr, 4, 2, '#111827', null);
+}
+```
+
+## QrCode
+
+適用於 PHP 8.1+ 的物件導向 API。
+
+```text
+final class QrCode {
+    public static function encode(
+        string $text,
+        int $version = 1,
+        int $level = QR_ECLEVEL_L,
+        int $mode = QR_MODE_8,
+        bool $caseSensitive = true
+    ): QrCode|false;
+
+    public function getWidth(): int;
+    public function getMatrix(): array;
+    public function toSvg(int $size = 3, int $margin = 4, string $fg = '#000', ?string $bg = '#fff'): string|false;
+    public function save(?string $filename = null, int $size = 3, int $margin = 4): bool;
+}
+```
+
+### 範例
+
+```php
+<?php
+$qr = QrCode::encode('https://example.com/', 0, QR_ECLEVEL_M);
+if ($qr !== false) {
+    $svg = $qr->toSvg(4, 2, '#000', null);
+    $qr->save('qrcode.png', 4, 2);
 }
 ```
