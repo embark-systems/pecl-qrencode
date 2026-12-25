@@ -1,6 +1,6 @@
 /*
   +----------------------------------------------------------------------+
-  | PHP Version 5                                                        |
+  | PHP Version 8                                                        |
   +----------------------------------------------------------------------+
   | Copyright (c) 2007 Vanilla (San Tai) Hsu                             |
   +----------------------------------------------------------------------+
@@ -39,12 +39,6 @@ PHP_MINFO_FUNCTION(qrencode);
 PHP_FUNCTION(qr_encode);
 PHP_FUNCTION(qr_save);
 PHP_FUNCTION(qr_svg);
-
-#ifdef ZTS
-#define QRENCODE_G(v) TSRMG(qrencode_globals_id, zend_qrencode_globals *, v)
-#else
-#define QRENCODE_G(v) (qrencode_globals.v)
-#endif
 
 #endif	/* PHP_QRENCODE_H */
 

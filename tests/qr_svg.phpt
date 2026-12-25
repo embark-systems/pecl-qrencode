@@ -39,10 +39,17 @@ var_dump(str_contains($svg3, '<path fill="#112233" d="M'));
 // Styles and accessible title (XML-escaped)
 $dots = qr_svg($q, 4, 1, '#000', '#fff', 'dots', 'Scan <me> & "enjoy"');
 var_dump(str_contains($dots, ' role="img"'));
+var_dump(!str_contains($dots, 'crispEdges'));
 var_dump(str_contains($dots, '<title>Scan &lt;me&gt; &amp; &quot;enjoy&quot;</title>'));
 var_dump(str_contains($dots, '<circle cx="'));
 
+$dotsOdd = qr_svg($q, 3, 0, '#000', '#fff', 'dots');
+var_dump(str_contains($dotsOdd, 'r="1.5"'));
+$dotsLarge = qr_svg($q, 300, 0, '#000', '#fff', 'dots');
+var_dump(str_contains($dotsLarge, 'r="150"'));
+
 $rounded = qr_svg($q, 4, 1, '#000', '#fff', 'rounded');
+var_dump(!str_contains($rounded, 'crispEdges'));
 var_dump(str_contains($rounded, ' rx="1"/>'));
 
 // Invalid dimensions, colors, and style
@@ -54,6 +61,10 @@ var_dump(qr_svg($q, 3, 4, '#000', 'invalid'));
 var_dump(qr_svg($q, 3, 4, '#000', '#fff', 'triangle'));
 ?>
 --EXPECTF--
+bool(true)
+bool(true)
+bool(true)
+bool(true)
 bool(true)
 bool(true)
 bool(true)

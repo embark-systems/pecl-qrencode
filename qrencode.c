@@ -20,7 +20,6 @@
 #endif
 
 #include "php.h"
-#include "php_ini.h"
 #include "ext/standard/info.h"
 #include "php_qrencode.h"
 #include "zend_smart_str.h"
@@ -460,6 +459,26 @@ cleanup:
     return FAILURE;
 }
 
+static void qr_append_fixed_fraction(smart_str *out, zend_long numer, zend_long denom) {
+    zend_long whole = numer / denom;
+    zend_long rem = numer % denom;
+
+    smart_str_append_long(out, whole);
+    if (denom == 2) {
+        if (rem == 1) {
+            smart_str_appends(out, ".5");
+        }
+    } else if (denom == 4) {
+        if (rem == 1) {
+            smart_str_appends(out, ".25");
+        } else if (rem == 2) {
+            smart_str_appends(out, ".5");
+        } else if (rem == 3) {
+            smart_str_appends(out, ".75");
+        }
+    }
+}
+
 static zend_string *qr_render_svg(const QRcode *code, zend_long size, zend_long margin,
         const char *fg, size_t fg_len, const char *bg, size_t bg_len,
         const char *style, size_t style_len,
@@ -504,7 +523,11 @@ static zend_string *qr_render_svg(const QRcode *code, zend_long size, zend_long 
     smart_str_append_long(&svg, realwidth);
     smart_str_appendc(&svg, ' ');
     smart_str_append_long(&svg, realwidth);
-    smart_str_appends(&svg, "\" shape-rendering=\"crispEdges\"");
+    smart_str_appendc(&svg, '"');
+
+    if (is_square) {
+        smart_str_appends(&svg, " shape-rendering=\"crispEdges\"");
+    }
 
     if (title != NULL && title_len > 0) {
         smart_str_appends(&svg, " role=\"img\"");
@@ -560,20 +583,20 @@ static zend_string *qr_render_svg(const QRcode *code, zend_long size, zend_long 
         }
         smart_str_appends(&svg, "\"/></svg>");
     } else if (is_dots) {
-        char rbuf[32];
-        int rlen = snprintf(rbuf, sizeof(rbuf), "%.2g", (double)size / 2.0);
         smart_str_appends(&svg, "<g fill=\"");
         smart_str_appendl(&svg, fg, fg_len);
         smart_str_appends(&svg, "\">");
         for (y = 0; y < width; y++) {
-            double cy = (double)(y + margin) * (double)size + (double)size / 2.0;
+            zend_long cy_num = ((y + margin) * size) * 2 + size;
             for (x = 0; x < width; x++) {
                 if (*p & 1) {
-                    char cbuf[64];
-                    double cx = (double)(x + margin) * (double)size + (double)size / 2.0;
-                    int clen = snprintf(cbuf, sizeof(cbuf), "<circle cx=\"%.6g\" cy=\"%.6g\" r=\"", cx, cy);
-                    smart_str_appendl(&svg, cbuf, (size_t)clen);
-                    smart_str_appendl(&svg, rbuf, (size_t)rlen);
+                    zend_long cx_num = ((x + margin) * size) * 2 + size;
+                    smart_str_appends(&svg, "<circle cx=\"");
+                    qr_append_fixed_fraction(&svg, cx_num, 2);
+                    smart_str_appends(&svg, "\" cy=\"");
+                    qr_append_fixed_fraction(&svg, cy_num, 2);
+                    smart_str_appends(&svg, "\" r=\"");
+                    qr_append_fixed_fraction(&svg, size, 2);
                     smart_str_appends(&svg, "\"/>");
                 }
                 p++;
@@ -581,8 +604,6 @@ static zend_string *qr_render_svg(const QRcode *code, zend_long size, zend_long 
         }
         smart_str_appends(&svg, "</g></svg>");
     } else {
-        char rxbuf[32];
-        int rxlen = snprintf(rxbuf, sizeof(rxbuf), "%.2g", (double)size / 4.0);
         smart_str_appends(&svg, "<g fill=\"");
         smart_str_appendl(&svg, fg, fg_len);
         smart_str_appends(&svg, "\">");
@@ -600,7 +621,7 @@ static zend_string *qr_render_svg(const QRcode *code, zend_long size, zend_long 
                     smart_str_appends(&svg, "\" height=\"");
                     smart_str_append_long(&svg, size);
                     smart_str_appends(&svg, "\" rx=\"");
-                    smart_str_appendl(&svg, rxbuf, (size_t)rxlen);
+                    qr_append_fixed_fraction(&svg, size, 4);
                     smart_str_appends(&svg, "\"/>");
                 }
                 p++;
@@ -644,6 +665,7 @@ PHP_MINIT_FUNCTION(qrencode) {
             "qr", module_number);
 
     qr_ce = register_class_QrCode();
+    qr_ce->ce_flags |= ZEND_ACC_NOT_SERIALIZABLE;
     qr_ce->create_object = qr_create_object;
     memcpy(&qr_object_handlers, &std_object_handlers, sizeof(zend_object_handlers));
     qr_object_handlers.offset = offsetof(qr_object, std);

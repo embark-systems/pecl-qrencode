@@ -70,6 +70,14 @@ try {
 } catch (Error $e) {
     echo "PASS\n";
 }
+
+// Serialization is disallowed
+try {
+    serialize($qr);
+    echo "FAIL\n";
+} catch (Exception $e) {
+    echo "PASS\n";
+}
 ?>
 --CLEAN--
 <?php
@@ -113,4 +121,5 @@ bool(true)
 bool(true)
 bool(false)
 bool(true)
+PASS
 PASS
