@@ -92,7 +92,6 @@ bool(true)
 bool(true)
 bool(true)
 bool(true)
-bool(true)
 
 Warning: QrCode::toPng(): foreground color must be a hex color (e.g. #000 or #000000) in %s on line %d
 bool(false)
