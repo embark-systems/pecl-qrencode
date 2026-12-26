@@ -2,7 +2,7 @@
 
 [繁體中文](functions.zh-TW.md) | English
 
-This reference describes extension version 1.1.0. The extension wraps
+This reference describes extension version 1.2.0. The extension wraps
 [libqrencode](https://fukuchi.org/works/qrencode/) and provides two functions:
 
 - [`qr_encode()`](#qr_encode) encodes a string as a QR code.
@@ -216,7 +216,8 @@ qr_svg(
     string $fg = '#000',
     ?string $bg = '#fff',
     string $style = 'square',
-    ?string $title = null
+    ?string $title = null,
+    bool $responsive = false
 ): string|false
 ```
 
@@ -231,6 +232,7 @@ qr_svg(
 | `$bg` | `'#fff'` | Background color as a hex color, or `null` for a transparent background. |
 | `$style` | `'square'` | Module style: `'square'`, `'dots'`, or `'rounded'`. |
 | `$title` | `null` | Accessible `<title>` text (XML-escaped) with `role="img"`. |
+| `$responsive` | `false` | When `true`, omits `width` and `height` attributes so only `viewBox` is emitted. |
 
 ### Return value
 
@@ -300,10 +302,16 @@ final class QrCode {
 
 ```php
 <?php
-$qr = QrCode::encode('https://example.com/', 0, QR_ECLEVEL_M);
-if ($qr !== false) {
-    $svg = $qr->toSvg(4, 2, '#000', null);
-    $png = $qr->toPng(4, 2, '#111827', null);
-    $qr->save('qrcode.png', 4, 2, '#111827', '#ffffff');
-}
+$qr = QrCode::encodeOrFail('https://example.com/', 0, QR_ECLEVEL_M);
+
+// SVG (responsive, dots style, accessible title)
+$svg = $qr->toSvg(4, 2, '#000', null, 'dots', 'Example link', true);
+
+// PNG data URI and stream output
+$dataUri = $qr->toDataUri('png', 4, 2, '#111827', null);
+$stream = fopen('php://memory', 'wb+');
+$qr->toStream($stream, 4, 2, '#111827', '#ffffff', 300);
+
+// Save directly to a local file
+$qr->save('qrcode.png', 4, 2, '#111827', '#ffffff');
 ```

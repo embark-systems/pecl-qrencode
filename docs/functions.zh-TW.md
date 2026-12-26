@@ -2,7 +2,7 @@
 
 繁體中文 | [English](functions.md)
 
-本文件說明 extension 1.1.0 版。這個 extension 包裝
+本文件說明 extension 1.2.0 版。這個 extension 包裝
 [libqrencode](https://fukuchi.org/works/qrencode/)，提供兩個函式：
 
 - [`qr_encode()`](#qr_encode)：將字串編碼為 QR code。
@@ -202,7 +202,8 @@ qr_svg(
     string $fg = '#000',
     ?string $bg = '#fff',
     string $style = 'square',
-    ?string $title = null
+    ?string $title = null,
+    bool $responsive = false
 ): string|false
 ```
 
@@ -217,6 +218,7 @@ qr_svg(
 | `$bg` | `'#fff'` | 背景色（十六進位色碼），傳入 `null` 為透明背景。 |
 | `$style` | `'square'` | 模組樣式：`'square'`、`'dots'` 或 `'rounded'`。 |
 | `$title` | `null` | 無障礙 `<title>` 文字（會做 XML 跳脫）並加上 `role="img"`。 |
+| `$responsive` | `false` | 設為 `true` 時會省略 `width` 與 `height` 屬性，僅保留 `viewBox`。 |
 
 ### 回傳值
 
@@ -285,10 +287,16 @@ final class QrCode {
 
 ```php
 <?php
-$qr = QrCode::encode('https://example.com/', 0, QR_ECLEVEL_M);
-if ($qr !== false) {
-    $svg = $qr->toSvg(4, 2, '#000', null);
-    $png = $qr->toPng(4, 2, '#111827', null);
-    $qr->save('qrcode.png', 4, 2, '#111827', '#ffffff');
-}
+$qr = QrCode::encodeOrFail('https://example.com/', 0, QR_ECLEVEL_M);
+
+// SVG（響應式、dots 樣式、無障礙 title）
+$svg = $qr->toSvg(4, 2, '#000', null, 'dots', 'Example link', true);
+
+// PNG Data URI 與寫入 stream
+$dataUri = $qr->toDataUri('png', 4, 2, '#111827', null);
+$stream = fopen('php://memory', 'wb+');
+$qr->toStream($stream, 4, 2, '#111827', '#ffffff', 300);
+
+// 直接儲存為本機檔案
+$qr->save('qrcode.png', 4, 2, '#111827', '#ffffff');
 ```

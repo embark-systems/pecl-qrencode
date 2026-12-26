@@ -1,3 +1,15 @@
+Version 1.2.0 2026/12/26
+  - Add QrCode::toStream() to write PNG output to any PHP stream wrapper.
+  - Add QrCode::toDataUri() returning base64 data URIs for PNG or SVG.
+  - Add QrCode::encodeOrFail() throwing ValueError / RuntimeException on failure.
+  - Add debug info handler (__debugInfo) exposing version and width on QrCode.
+  - Add optional $responsive parameter to qr_svg() and QrCode::toSvg() (viewBox only).
+  - Emit shape-rendering="crispEdges" only for 'square' SVG style so dots/rounded stay anti-aliased.
+  - Replace snprintf() in SVG dots/rounded output with locale-independent integer formatting.
+  - Mark QrCode as not serializable (ZEND_ACC_NOT_SERIALIZABLE).
+  - Fix -Wclobbered and -Wsign-compare warnings and enable -Werror on PHP 8.1-8.5 CI.
+  - Remove unused php_ini.h include and dead QRENCODE_G() macro.
+
 Version 1.1.0 2026/12/25
   - Add QrCode::getVersion() and QrCode::toAscii() (Unicode half-block output).
   - Add SVG module styles ('square', 'dots', 'rounded') and accessible XML-escaped title with role="img".
